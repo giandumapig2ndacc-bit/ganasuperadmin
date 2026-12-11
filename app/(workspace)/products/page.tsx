@@ -1,9 +1,11 @@
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { ProductsCatalogClient } from "@/components/ProductsCatalogClient";
+import { WorkspaceSkeleton } from "@/components/WorkspaceSkeleton";
 import { requireWorkspaceContext } from "@/lib/supabase/server";
 import type { Product } from "@/lib/types";
 
-export default async function ConsolidatedProductsPage() {
+async function ProductsContent() {
   const { supabase, profile, organizations } = await requireWorkspaceContext();
 
   if (profile.role !== "super_admin") {
@@ -23,5 +25,13 @@ export default async function ConsolidatedProductsPage() {
       products={(productsData ?? []) as Product[]}
       organizations={organizations}
     />
+  );
+}
+
+export default function ConsolidatedProductsPage() {
+  return (
+    <Suspense fallback={<WorkspaceSkeleton />}>
+      <ProductsContent />
+    </Suspense>
   );
 }

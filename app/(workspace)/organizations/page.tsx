@@ -1,8 +1,10 @@
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { OrganizationsClient } from "@/components/OrganizationsClient";
+import { WorkspaceSkeleton } from "@/components/WorkspaceSkeleton";
 import { requireWorkspaceContext } from "@/lib/supabase/server";
 
-export default async function OrganizationsPage() {
+async function OrganizationsContent() {
   const { profile, organizations } = await requireWorkspaceContext();
 
   if (profile.role !== "super_admin") {
@@ -11,4 +13,12 @@ export default async function OrganizationsPage() {
   }
 
   return <OrganizationsClient organizations={organizations} />;
+}
+
+export default function OrganizationsPage() {
+  return (
+    <Suspense fallback={<WorkspaceSkeleton />}>
+      <OrganizationsContent />
+    </Suspense>
+  );
 }

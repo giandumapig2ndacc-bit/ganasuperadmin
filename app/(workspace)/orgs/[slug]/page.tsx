@@ -1,13 +1,11 @@
+import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
 import { OrgWorkspaceClient } from "@/components/OrgWorkspaceClient";
+import { WorkspaceSkeleton } from "@/components/WorkspaceSkeleton";
 import { requireWorkspaceContext } from "@/lib/supabase/server";
 import type { OrgRecord, PipelineStage } from "@/lib/types";
 
-export default async function OrganizationWorkspacePage({
-  params,
-}: {
-  params: Promise<{ slug: string }>;
-}) {
+async function OrgWorkspaceContent({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const { supabase, profile, organizations } = await requireWorkspaceContext();
 
@@ -48,5 +46,17 @@ export default async function OrganizationWorkspacePage({
       stages={(stagesData ?? []) as PipelineStage[]}
       isSuperAdmin={profile.role === "super_admin"}
     />
+  );
+}
+
+export default function OrganizationWorkspacePage({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}) {
+  return (
+    <Suspense fallback={<WorkspaceSkeleton />}>
+      <OrgWorkspaceContent params={params} />
+    </Suspense>
   );
 }

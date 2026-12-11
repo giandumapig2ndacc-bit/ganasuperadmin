@@ -93,6 +93,8 @@ export function ProductsCatalogClient({ products, organizations }: ProductsCatal
         <div className="flex h-[44px] w-full items-center gap-2.5 rounded-full bg-[#0a1322] px-4 ring-1 ring-white/[0.08] transition-all duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] focus-within:ring-[#f5a524]/60 sm:w-[370px]">
           <img src="/icons/search.svg" alt="" width={15} height={15} className="shrink-0" />
           <input
+            id="products-search"
+            name="search"
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -104,6 +106,8 @@ export function ProductsCatalogClient({ products, organizations }: ProductsCatal
 
         <div className="relative flex items-center">
           <select
+            id="products-org-filter"
+            name="organization"
             value={orgFilter}
             onChange={(e) => setOrgFilter(e.target.value)}
             aria-label="Filter by organization"

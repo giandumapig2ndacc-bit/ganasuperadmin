@@ -1,11 +1,13 @@
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { KpiCard } from "@/components/KpiCard";
+import { WorkspaceSkeleton } from "@/components/WorkspaceSkeleton";
 import { DoubleBezel } from "@/components/ui/DoubleBezel";
 import { PillButton } from "@/components/ui/PillButton";
 import { requireWorkspaceContext } from "@/lib/supabase/server";
 import { formatRevenueCompact, type ActivityLog } from "@/lib/types";
 
-export default async function SuperAdminDashboardPage() {
+async function DashboardContent() {
   const { supabase, profile, organizations } = await requireWorkspaceContext();
 
   if (profile.role !== "super_admin") {
@@ -222,5 +224,13 @@ export default async function SuperAdminDashboardPage() {
         ))}
       </section>
     </>
+  );
+}
+
+export default function SuperAdminDashboardPage() {
+  return (
+    <Suspense fallback={<WorkspaceSkeleton />}>
+      <DashboardContent />
+    </Suspense>
   );
 }
