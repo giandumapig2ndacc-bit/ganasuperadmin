@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { parseCreateOrgInput } from "@/lib/routing";
+import { isValidSlug, parseCreateOrgInput } from "@/lib/routing";
 import { createClient } from "@/lib/supabase/server";
 
 export interface ActionResult {
@@ -110,7 +110,7 @@ export async function createOrganizationAction(formData: FormData): Promise<Acti
   });
 
   if (logError) {
-    return { ok: false, error: logError.message };
+    console.error("Failed to write org creation activity log:", logError.message);
   }
 
   revalidatePath("/dashboard");
@@ -240,14 +240,18 @@ export async function createOrgRecordAction(formData: FormData): Promise<ActionR
 
   if (error) return { ok: false, error: error.message };
 
-  await supabase.from("activity_logs").insert({
+  const { error: logError } = await supabase.from("activity_logs").insert({
     organization_id: organizationId,
     message: `Added record ${referenceCode} for ${customerName}`,
     indicator_color: "#60a5fa",
     time_label: "Just now",
   });
 
-  if (slug) revalidatePath(`/orgs/${slug}`);
+  if (logError) {
+    console.error("Failed to write record activity log:", logError.message);
+  }
+
+  if (isValidSlug(slug)) revalidatePath(`/orgs/${slug}`);
   revalidatePath("/dashboard");
   return { ok: true };
 }
@@ -277,7 +281,7 @@ export async function updateOrgRecordStatusAction(
     return { ok: false, error: "Record not found or not permitted." };
   }
 
-  if (slug) revalidatePath(`/orgs/${slug}`);
+  if (isValidSlug(slug)) revalidatePath(`/orgs/${slug}`);
   return { ok: true };
 }
 
@@ -304,6 +308,6 @@ export async function updatePipelineStageAction(
     return { ok: false, error: "Pipeline stage not found or not permitted." };
   }
 
-  if (slug) revalidatePath(`/orgs/${slug}`);
+  if (isValidSlug(slug)) revalidatePath(`/orgs/${slug}`);
   return { ok: true };
 }

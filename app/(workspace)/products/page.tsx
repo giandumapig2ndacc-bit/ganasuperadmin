@@ -11,10 +11,12 @@ export default async function ConsolidatedProductsPage() {
     redirect(ownOrg ? `/orgs/${ownOrg.slug}` : "/login");
   }
 
+  // shortcut: capped at 200 rows for client filtering; move search/filter to SQL query params when a catalog exceeds 200 items
   const { data: productsData } = await supabase
     .from("products")
     .select("*, organizations(name, slug)")
-    .order("created_at", { ascending: true });
+    .order("created_at", { ascending: true })
+    .limit(200);
 
   return (
     <ProductsCatalogClient

@@ -14,6 +14,9 @@ Multi-organization Super Admin dashboard built with Next.js 16 (App Router), Tai
    ```env
    NEXT_PUBLIC_SUPABASE_URL=https://<your-project-ref>.supabase.co
    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<your-publishable-key>
+   # Optional: enable quick-fill demo account buttons locally only
+   NEXT_PUBLIC_ENABLE_DEMO_LOGIN=true
+   NEXT_PUBLIC_DEMO_PASSWORD=SuperAdmin123!
    ```
 
 3. Apply database schema (`supabase/migrations/`) and seed demo data (`supabase/seed.sql`) in your Supabase project.

@@ -6,6 +6,8 @@ import { DoubleBezel } from "@/components/ui/DoubleBezel";
 import { PillButton } from "@/components/ui/PillButton";
 import { createClient } from "@/lib/supabase/client";
 
+const SHOW_DEMO_LOGIN = process.env.NEXT_PUBLIC_ENABLE_DEMO_LOGIN === "true";
+
 const DEMO_ACCOUNTS = [
   { label: "Super Admin (Alex)", email: "alex@systemdesign.io" },
   { label: "Food Mfg Admin (Maya)", email: "maya@foodmfg.com" },
@@ -15,8 +17,8 @@ const DEMO_ACCOUNTS = [
 
 export default function LoginPage() {
   const router = useRouter();
-  const [email, setEmail] = useState("alex@systemdesign.io");
-  const [password, setPassword] = useState("SuperAdmin123!");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -51,7 +53,14 @@ export default function LoginPage() {
       .single();
 
     const orgData = profile?.organizations as unknown as { slug: string } | null;
-    router.push(orgData?.slug ? `/orgs/${orgData.slug}` : "/dashboard");
+    if (!orgData?.slug) {
+      await supabase.auth.signOut();
+      setError("No organization is assigned to this account. Contact a Super Admin.");
+      setLoading(false);
+      return;
+    }
+
+    router.push(`/orgs/${orgData.slug}`);
     router.refresh();
   }
 
@@ -173,33 +182,35 @@ export default function LoginPage() {
           </form>
         </DoubleBezel>
 
-        {/* Demo Role Switcher */}
-        <div
-          className="animate-reveal mt-5 flex w-full max-w-[440px] flex-wrap items-center justify-center gap-2"
-          style={{ animationDelay: "200ms" }}
-        >
-          {DEMO_ACCOUNTS.map((acc) => {
-            const selected = email === acc.email;
-            return (
-              <button
-                key={acc.email}
-                type="button"
-                onClick={() => {
-                  setEmail(acc.email);
-                  setPassword("SuperAdmin123!");
-                  setError(null);
-                }}
-                className={`cursor-pointer rounded-full px-3 py-1.5 text-[11px] font-medium transition-all duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] active:scale-[0.97] ${
-                  selected
-                    ? "bg-[#2e200f] text-[#f5a524] ring-1 ring-[#f5a524]/40"
-                    : "bg-white/[0.03] text-[#91a0b7] ring-1 ring-white/[0.07] hover:bg-white/[0.07] hover:text-[#f4f7fb]"
-                }`}
-              >
-                {acc.label}
-              </button>
-            );
-          })}
-        </div>
+        {/* Demo Role Switcher (only shown when NEXT_PUBLIC_ENABLE_DEMO_LOGIN=true) */}
+        {SHOW_DEMO_LOGIN && (
+          <div
+            className="animate-reveal mt-5 flex w-full max-w-[440px] flex-wrap items-center justify-center gap-2"
+            style={{ animationDelay: "200ms" }}
+          >
+            {DEMO_ACCOUNTS.map((acc) => {
+              const selected = email === acc.email;
+              return (
+                <button
+                  key={acc.email}
+                  type="button"
+                  onClick={() => {
+                    setEmail(acc.email);
+                    setPassword(process.env.NEXT_PUBLIC_DEMO_PASSWORD ?? "");
+                    setError(null);
+                  }}
+                  className={`cursor-pointer rounded-full px-3 py-1.5 text-[11px] font-medium transition-all duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] active:scale-[0.97] ${
+                    selected
+                      ? "bg-[#2e200f] text-[#f5a524] ring-1 ring-[#f5a524]/40"
+                      : "bg-white/[0.03] text-[#91a0b7] ring-1 ring-white/[0.07] hover:bg-white/[0.07] hover:text-[#f4f7fb]"
+                  }`}
+                >
+                  {acc.label}
+                </button>
+              );
+            })}
+          </div>
+        )}
       </section>
     </div>
   );

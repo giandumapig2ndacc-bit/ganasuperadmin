@@ -8,6 +8,10 @@ export function slugify(input: string): string {
     .replace(/^-+|-+$/g, "");
 }
 
+export function isValidSlug(slug: string): boolean {
+  return /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug);
+}
+
 export const SUPER_ADMIN_ROUTES = ["/dashboard", "/organizations", "/products"];
 
 export function isSuperAdminRoute(pathname: string): boolean {
@@ -27,18 +31,22 @@ export function resolveRouteRedirect(input: {
   const { pathname, isAuthenticated, role, orgSlug } = input;
 
   if (!isAuthenticated) {
-    return isProtectedRoute(pathname) ? "/login" : null;
+    return pathname === "/" || isProtectedRoute(pathname) ? "/login" : null;
   }
 
   const isSuperAdmin = role === "super_admin";
-  const orgTarget = orgSlug ? `/orgs/${orgSlug}` : "/login";
+  const orgTarget = orgSlug ? `/orgs/${orgSlug}` : null;
 
-  if (pathname === "/login" || pathname === "/") {
+  if (pathname === "/login") {
     return isSuperAdmin ? "/dashboard" : orgTarget;
   }
 
+  if (pathname === "/") {
+    return isSuperAdmin ? "/dashboard" : orgTarget ?? "/login";
+  }
+
   if (!isSuperAdmin && isSuperAdminRoute(pathname)) {
-    return orgTarget;
+    return orgTarget ?? "/login";
   }
 
   return null;

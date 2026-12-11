@@ -25,13 +25,15 @@ export default async function OrganizationWorkspacePage({
     redirect(ownOrg ? `/orgs/${ownOrg.slug}` : "/login");
   }
 
+  // shortcut: capped at 200 operational records; add pagination when an org exceeds 200 active records
   const [{ data: recordsData }, { data: stagesData }] = await Promise.all([
     supabase
       .from("org_records")
       .select("*")
       .eq("organization_id", organization.id)
       .order("sort_order", { ascending: true })
-      .order("created_at", { ascending: false }),
+      .order("created_at", { ascending: false })
+      .limit(200),
     supabase
       .from("pipeline_stages")
       .select("*")
