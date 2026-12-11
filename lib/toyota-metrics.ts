@@ -1,0 +1,360 @@
+import type { ActivityLog, OrgKpi, OrgRecord, OrgSummaryPanel, PipelineStage, Product } from "@/lib/types";
+
+export interface ToyotaVehicleRow {
+  id: string;
+  model: string;
+  year: number | null;
+  stock_no: string | null;
+  category: string | null;
+  status: string | null;
+  price: number | null;
+  updated_at: string | null;
+}
+
+export interface ToyotaUnitRow {
+  id: string;
+  model: string;
+  year: number | null;
+  available: number | null;
+  reserved: number | null;
+  status: string | null;
+  updated_at: string | null;
+}
+
+export interface ToyotaCustomerRow {
+  id: string;
+  status: string | null;
+}
+
+export interface ToyotaSaleRow {
+  id: string;
+  reference: string | null;
+  customer_name: string | null;
+  vehicle_name: string | null;
+  sale_date: string | null;
+  status: string | null;
+  amount: number | null;
+}
+
+export interface ToyotaTestDriveRow {
+  id: string;
+  customer_name: string | null;
+  vehicle_name: string | null;
+  preferred_date: string | null;
+  advisor_name: string | null;
+  status: string | null;
+}
+
+export interface ToyotaInquiryRow {
+  id: string;
+  category: string | null;
+  status: string | null;
+}
+
+export interface ToyotaActivityRow {
+  id: string;
+  action: string | null;
+  actor_name: string | null;
+  area: string | null;
+  created_at: string | null;
+  status: string | null;
+}
+
+export interface ToyotaRawData {
+  vehicles: ToyotaVehicleRow[];
+  units: ToyotaUnitRow[];
+  customers: ToyotaCustomerRow[];
+  sales: ToyotaSaleRow[];
+  testDrives: ToyotaTestDriveRow[];
+  inquiries: ToyotaInquiryRow[];
+  activityLog: ToyotaActivityRow[];
+}
+
+export interface ToyotaPipelineStage extends PipelineStage {
+  detail?: string;
+}
+
+export interface ToyotaLiveSnapshot {
+  revenueCents: number;
+  completedRevenue: number;
+  avgDealValue: number;
+  closeRatePct: number;
+  totalSalesCount: number;
+  closedDealsCount: number;
+  openPipelineAmount: number;
+  openPipelineCount: number;
+  customersCount: number;
+  totalUnits: number;
+  readyUnits: number;
+  reservedUnits: number;
+  reservedPct: number;
+  lowStockCount: number;
+  activeTestDrives: number;
+  kpis: OrgKpi[];
+  tableTitle: string;
+  tableColumns: string[];
+  records: OrgRecord[];
+  stages: ToyotaPipelineStage[];
+  summaryPanels: OrgSummaryPanel[];
+  products: Product[];
+  activities: ActivityLog[];
+}
+
+export interface ToyotaLiveResult {
+  connected: boolean;
+  fetchedAt: string;
+  adminUrl: string;
+  error?: string;
+  snapshot: ToyotaLiveSnapshot | null;
+}
+
+function fmtPhp(amount: number): string {
+  return `₱${Math.round(amount).toLocaleString("en-US")}`;
+}
+
+function fmtShortDate(iso: string | null): string {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "—";
+  return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+}
+
+function fmtRelativeAge(iso: string | null, nowMs: number): string {
+  if (!iso) return "now";
+  const t = new Date(iso).getTime();
+  if (Number.isNaN(t)) return "now";
+  const diffMin = Math.max(0, Math.floor((nowMs - t) / 60_000));
+  if (diffMin < 1) return "Just now";
+  if (diffMin < 60) return `${diffMin}m`;
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24) return `${diffHr}h`;
+  return `${Math.floor(diffHr / 24)}d`;
+}
+
+export function computeToyotaSnapshot(
+  raw: ToyotaRawData,
+  toyotaOrgId = "toyota-live",
+  nowMs = Date.now()
+): ToyotaLiveSnapshot {
+  const sales = raw.sales ?? [];
+  const units = raw.units ?? [];
+  const vehicles = raw.vehicles ?? [];
+  const customers = raw.customers ?? [];
+  const testDrives = raw.testDrives ?? [];
+  const inquiries = raw.inquiries ?? [];
+  const activityLog = raw.activityLog ?? [];
+
+  const normStatus = (s: string | null | undefined) => (s ?? "").trim().toLowerCase();
+
+  const completedSales = sales.filter((s) => normStatus(s.status) === "completed");
+  const processingSales = sales.filter((s) => normStatus(s.status) === "processing");
+  const pendingSales = sales.filter((s) => normStatus(s.status) === "pending");
+  const cancelledSales = sales.filter((s) => normStatus(s.status) === "cancelled");
+
+  const sumAmount = (rows: ToyotaSaleRow[]) =>
+    rows.reduce((sum, r) => sum + Math.max(0, Number(r.amount ?? 0) || 0), 0);
+
+  const completedRevenue = sumAmount(completedSales);
+  const processingRevenue = sumAmount(processingSales);
+  const pendingRevenue = sumAmount(pendingSales);
+  const cancelledRevenue = sumAmount(cancelledSales);
+
+  const closedDealsCount = completedSales.length;
+  const totalSalesCount = sales.length;
+  const avgDealValue = closedDealsCount > 0 ? Math.round(completedRevenue / closedDealsCount) : 0;
+  const closeRatePct =
+    totalSalesCount > 0 ? Math.round((closedDealsCount / totalSalesCount) * 100) : 0;
+  const openPipelineCount = pendingSales.length + processingSales.length;
+  const openPipelineAmount = pendingRevenue + processingRevenue;
+
+  const readyUnits = units.reduce((sum, u) => sum + Math.max(0, Number(u.available ?? 0) || 0), 0);
+  const reservedUnits = units.reduce((sum, u) => sum + Math.max(0, Number(u.reserved ?? 0) || 0), 0);
+  const totalUnits = readyUnits + reservedUnits;
+  const reservedPct = totalUnits > 0 ? Math.round((reservedUnits / totalUnits) * 100) : 0;
+  const lowStockCount = units.filter((u) => {
+    const avail = Number(u.available ?? 0) || 0;
+    return avail <= 1 || normStatus(u.status).includes("low");
+  }).length;
+
+  const confirmedDrives = testDrives.filter((d) => {
+    const st = normStatus(d.status);
+    return st === "confirmed" || st === "scheduled";
+  }).length;
+  const completedDrives = testDrives.filter((d) => normStatus(d.status) === "completed").length;
+  const rescheduleDrives = testDrives.filter((d) => normStatus(d.status).includes("resched")).length;
+
+  const activeCustomers = customers.filter((c) => normStatus(c.status) === "active").length;
+  const newCustomers = customers.filter((c) => normStatus(c.status) === "new").length;
+  const followUpCustomers = customers.filter((c) => normStatus(c.status).includes("follow")).length;
+
+  const completedInquiries = inquiries.filter((i) => normStatus(i.status) === "completed").length;
+
+  const kpis: OrgKpi[] = [
+    {
+      label: "Completed revenue",
+      value: fmtPhp(completedRevenue),
+      detail: `${closedDealsCount} completed transactions`,
+      icon: "boxes",
+    },
+    {
+      label: "Avg deal value",
+      value: fmtPhp(avgDealValue),
+      detail: `${closeRatePct}% close rate across ${totalSalesCount} deals`,
+      icon: "gauge",
+    },
+    {
+      label: "Unit allocation",
+      value: `${reservedPct}% reserved`,
+      detail: `${readyUnits} ready · ${reservedUnits} reserved`,
+      icon: "warehouse",
+    },
+    {
+      label: "Test-drive queue",
+      value: `${confirmedDrives} active`,
+      detail: `${completedDrives} completed · ${rescheduleDrives} reschedule`,
+      icon: "shield-check",
+    },
+  ];
+
+  const sharePct = (count: number) =>
+    totalSalesCount > 0 ? Math.round((count / totalSalesCount) * 100) : 0;
+
+  const stages: ToyotaPipelineStage[] = [
+    {
+      id: "toyota-stage-completed",
+      organization_id: toyotaOrgId,
+      stage_name: "Completed",
+      count: completedSales.length,
+      color: "#32d583",
+      sort_order: 1,
+      detail: `${sharePct(completedSales.length)}% · ${fmtPhp(completedRevenue)}`,
+    },
+    {
+      id: "toyota-stage-processing",
+      organization_id: toyotaOrgId,
+      stage_name: "Processing",
+      count: processingSales.length,
+      color: "#60a5fa",
+      sort_order: 2,
+      detail: `${sharePct(processingSales.length)}% · ${fmtPhp(processingRevenue)}`,
+    },
+    {
+      id: "toyota-stage-pending",
+      organization_id: toyotaOrgId,
+      stage_name: "Pending",
+      count: pendingSales.length,
+      color: "#f5a524",
+      sort_order: 3,
+      detail: `${sharePct(pendingSales.length)}% · ${fmtPhp(pendingRevenue)}`,
+    },
+    {
+      id: "toyota-stage-cancelled",
+      organization_id: toyotaOrgId,
+      stage_name: "Cancelled",
+      count: cancelledSales.length,
+      color: "#91a0b7",
+      sort_order: 4,
+      detail: `${sharePct(cancelledSales.length)}% · ${fmtPhp(cancelledRevenue)}`,
+    },
+  ];
+
+  const recentSalesRecords: OrgRecord[] = sales.slice(0, 6).map((s, idx) => ({
+    id: `toyota-sale-${s.id}`,
+    organization_id: toyotaOrgId,
+    reference_code: s.reference ?? `SALE-${idx + 1}`,
+    customer_name: s.customer_name ?? "Customer",
+    item_label: s.vehicle_name ?? "Vehicle",
+    owner_or_metric: fmtPhp(Number(s.amount ?? 0) || 0),
+    status: s.status ?? "Pending",
+    sort_order: idx,
+    created_at: s.sale_date ?? new Date(nowMs).toISOString(),
+  }));
+
+  const activeDriveRecords: OrgRecord[] = testDrives
+    .filter((d) => {
+      const st = normStatus(d.status);
+      return st === "confirmed" || st === "scheduled" || st.includes("resched");
+    })
+    .slice(0, 3)
+    .map((d, idx) => ({
+      id: `toyota-drive-${d.id}`,
+      organization_id: toyotaOrgId,
+      reference_code: "TEST-DRIVE",
+      customer_name: d.customer_name ?? "Guest",
+      item_label: d.vehicle_name ?? "Vehicle",
+      owner_or_metric: d.advisor_name ?? "Advisor",
+      status: d.status ?? "Confirmed",
+      sort_order: 100 + idx,
+      created_at: d.preferred_date ?? new Date(nowMs).toISOString(),
+    }));
+
+  const unitMap = new Map<string, ToyotaUnitRow>();
+  for (const u of units) {
+    unitMap.set(`${(u.model ?? "").toLowerCase()}|${u.year ?? ""}`, u);
+  }
+
+  const products: Product[] = vehicles.map((v) => {
+    const unitMatch = unitMap.get(`${(v.model ?? "").toLowerCase()}|${v.year ?? ""}`);
+    const avail = unitMatch?.available ?? null;
+    const availabilityLabel =
+      avail !== null ? `${avail} ${avail === 1 ? "unit" : "units"}` : v.status ?? "Available";
+    return {
+      id: `toyota-veh-${v.id}`,
+      organization_id: toyotaOrgId,
+      name: v.year ? `Toyota ${v.model} ${v.year}` : `Toyota ${v.model}`,
+      category: v.category ?? "Vehicle",
+      unit_price_label: fmtPhp(Number(v.price ?? 0) || 0),
+      availability: availabilityLabel,
+      updated_label: fmtShortDate(v.updated_at),
+      created_at: v.updated_at ?? new Date(nowMs).toISOString(),
+      isLive: true,
+      organizations: { name: "Toyota Dealership", slug: "toyota-dealership" },
+    };
+  });
+
+  const activities: ActivityLog[] = activityLog.slice(0, 5).map((a) => ({
+    id: `toyota-act-${a.id}`,
+    organization_id: toyotaOrgId,
+    message: `Toyota Dealership: ${a.action ?? "Activity"}${a.actor_name ? ` (${a.actor_name})` : ""}`,
+    indicator_color: "#f5a524",
+    time_label: fmtRelativeAge(a.created_at, nowMs),
+    created_at: a.created_at ?? new Date(nowMs).toISOString(),
+  }));
+
+  const summaryPanels: OrgSummaryPanel[] = [
+    {
+      title: "Inventory health",
+      body: `${totalUnits} total units across ${vehicles.length} models • ${readyUnits} ready • ${reservedUnits} reserved • ${lowStockCount} low-stock models.`,
+    },
+    {
+      title: "Customers & service queue",
+      body: `${customers.length} customers (${activeCustomers} active, ${newCustomers} new, ${followUpCustomers} follow-up) • Open pipeline ${fmtPhp(openPipelineAmount)} (${openPipelineCount} active) • ${inquiries.length} inquiries (${completedInquiries} completed).`,
+    },
+  ];
+
+  return {
+    revenueCents: Math.round(completedRevenue * 100),
+    completedRevenue,
+    avgDealValue,
+    closeRatePct,
+    totalSalesCount,
+    closedDealsCount,
+    openPipelineAmount,
+    openPipelineCount,
+    customersCount: customers.length,
+    totalUnits,
+    readyUnits,
+    reservedUnits,
+    reservedPct,
+    lowStockCount,
+    activeTestDrives: confirmedDrives,
+    kpis,
+    tableTitle: "Recent sales & test drives",
+    tableColumns: ["Reference", "Customer", "Vehicle", "Amount / Advisor", "Status"],
+    records: [...recentSalesRecords, ...activeDriveRecords],
+    stages,
+    summaryPanels,
+    products,
+    activities,
+  };
+}

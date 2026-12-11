@@ -1,0 +1,116 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import type { ToyotaLiveResult } from "@/lib/toyota-metrics";
+
+const POLL_INTERVAL_MS = 8_000;
+
+export function useToyotaLive(initial: ToyotaLiveResult | null, enabled = true) {
+  const [live, setLive] = useState<ToyotaLiveResult | null>(initial);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const refresh = useCallback(async () => {
+    if (!enabled) return;
+    setRefreshing(true);
+    try {
+      const res = await fetch("/api/live/toyota", { cache: "no-store" });
+      if (res.ok) {
+        const data = (await res.json()) as ToyotaLiveResult;
+        setLive(data);
+      }
+    } catch {
+      // Preserve last known snapshot on transient network errors.
+    } finally {
+      setRefreshing(false);
+    }
+  }, [enabled]);
+
+  useEffect(() => {
+    if (!enabled) return;
+
+    const timer = setInterval(() => {
+      if (document.visibilityState === "visible") {
+        void refresh();
+      }
+    }, POLL_INTERVAL_MS);
+
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") {
+        void refresh();
+      }
+    };
+
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [enabled, refresh]);
+
+  return { live, refreshing, refresh };
+}
+
+interface LiveSyncBadgeProps {
+  live: ToyotaLiveResult | null;
+  refreshing: boolean;
+  onRefresh: () => void;
+  showAdminLink?: boolean;
+}
+
+export function LiveSyncBadge({
+  live,
+  refreshing,
+  onRefresh,
+  showAdminLink = true,
+}: LiveSyncBadgeProps) {
+  if (!live) return null;
+
+  const syncedLabel = live.connected
+    ? `Live · Toyota synced ${new Date(live.fetchedAt).toLocaleTimeString("en-US", {
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+      })}`
+    : "Toyota sync offline";
+
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <span
+        title={live.error ?? "Polling live Toyota Supabase every 8s"}
+        className={`inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-[11px] font-medium ring-1 ${
+          live.connected
+            ? "bg-[#0f2f25] text-[#32d583] ring-[#32d583]/30"
+            : "bg-[#2e200f] text-[#f5a524] ring-[#f5a524]/30"
+        }`}
+      >
+        <span
+          className={`size-2 rounded-full ${
+            live.connected ? "animate-pulse bg-[#32d583]" : "bg-[#f5a524]"
+          }`}
+        />
+        <span className="font-mono text-[10.5px]">{syncedLabel}</span>
+      </span>
+
+      <button
+        type="button"
+        onClick={onRefresh}
+        disabled={refreshing}
+        className="cursor-pointer rounded-full bg-white/[0.05] px-3 py-1.5 text-[11px] font-semibold text-[#f4f7fb] ring-1 ring-white/[0.1] transition-all duration-300 hover:bg-white/[0.09] hover:ring-[#f5a524]/40 disabled:opacity-60"
+      >
+        {refreshing ? "Syncing..." : "Refresh"}
+      </button>
+
+      {showAdminLink && (
+        <a
+          href={live.adminUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-1.5 rounded-full bg-[#2e200f] px-3.5 py-1.5 text-[11px] font-semibold text-[#f5a524] ring-1 ring-[#f5a524]/30 transition-all duration-300 hover:bg-[#3b2913]"
+        >
+          <span>Open Toyota Admin</span>
+          <span aria-hidden="true">↗</span>
+        </a>
+      )}
+    </div>
+  );
+}

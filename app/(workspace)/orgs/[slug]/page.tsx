@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { OrgWorkspaceClient } from "@/components/OrgWorkspaceClient";
 import { WorkspaceSkeleton } from "@/components/WorkspaceSkeleton";
 import { requireWorkspaceContext } from "@/lib/supabase/server";
+import { fetchToyotaSnapshot } from "@/lib/toyota";
 import type { OrgRecord, PipelineStage } from "@/lib/types";
 
 async function OrgWorkspaceContent({ params }: { params: Promise<{ slug: string }> }) {
@@ -23,8 +24,10 @@ async function OrgWorkspaceContent({ params }: { params: Promise<{ slug: string 
     redirect(ownOrg ? `/orgs/${ownOrg.slug}` : "/login");
   }
 
+  const isToyota = organization.slug === "toyota-dealership";
+
   // shortcut: capped at 200 operational records; add pagination when an org exceeds 200 active records
-  const [{ data: recordsData }, { data: stagesData }] = await Promise.all([
+  const [{ data: recordsData }, { data: stagesData }, initialToyotaLive] = await Promise.all([
     supabase
       .from("org_records")
       .select("*")
@@ -37,6 +40,7 @@ async function OrgWorkspaceContent({ params }: { params: Promise<{ slug: string 
       .select("*")
       .eq("organization_id", organization.id)
       .order("sort_order", { ascending: true }),
+    isToyota ? fetchToyotaSnapshot(organization.id) : Promise.resolve(null),
   ]);
 
   return (
@@ -45,6 +49,7 @@ async function OrgWorkspaceContent({ params }: { params: Promise<{ slug: string 
       records={(recordsData ?? []) as OrgRecord[]}
       stages={(stagesData ?? []) as PipelineStage[]}
       isSuperAdmin={profile.role === "super_admin"}
+      initialToyotaLive={initialToyotaLive}
     />
   );
 }

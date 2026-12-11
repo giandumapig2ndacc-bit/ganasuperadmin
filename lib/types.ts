@@ -51,6 +51,7 @@ export interface Product {
   availability: string;
   updated_label: string;
   created_at: string;
+  isLive?: boolean;
   organizations?: { name: string; slug: string } | null;
 }
 
@@ -85,12 +86,16 @@ export interface ActivityLog {
 }
 
 export function formatRevenueCompact(cents: number): string {
-  const dollars = cents / 100;
-  if (dollars >= 1_000_000) {
-    return `$${(dollars / 1_000_000).toFixed(2)}M`;
+  const pesos = cents / 100;
+  if (pesos >= 1_000_000) {
+    return `₱${(pesos / 1_000_000).toFixed(2)}M`;
   }
-  if (dollars >= 1_000) {
-    return `$${Math.round(dollars / 1_000)}K`;
+  if (pesos >= 1_000) {
+    return `₱${Math.round(pesos / 1_000)}K`;
   }
-  return `$${dollars.toLocaleString("en-US")}`;
+  return `₱${Math.round(pesos).toLocaleString("en-US")}`;
+}
+
+export function formatPhp(amount: number): string {
+  return `₱${Math.round(amount).toLocaleString("en-US")}`;
 }

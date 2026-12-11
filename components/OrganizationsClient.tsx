@@ -21,7 +21,17 @@ function getOrgRowIcon(iconKey: IconKey): string {
   }
 }
 
-export function OrganizationsClient({ organizations }: { organizations: Organization[] }) {
+interface OrganizationsClientProps {
+  organizations: Organization[];
+  toyotaLiveConnected?: boolean;
+  toyotaAdminUrl?: string;
+}
+
+export function OrganizationsClient({
+  organizations,
+  toyotaLiveConnected = false,
+  toyotaAdminUrl,
+}: OrganizationsClientProps) {
   const [modalOpen, setModalOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -135,9 +145,22 @@ export function OrganizationsClient({ organizations }: { organizations: Organiza
             </div>
 
             <div className="flex w-full flex-col gap-1 sm:w-[250px]">
-              <p className="text-[15px] font-semibold tracking-[-0.01em] text-[#f4f7fb]">
-                {org.name}
-              </p>
+              <div className="flex items-center gap-2">
+                <p className="text-[15px] font-semibold tracking-[-0.01em] text-[#f4f7fb]">
+                  {org.name}
+                </p>
+                {org.slug === "toyota-dealership" && (
+                  <span
+                    className={`rounded-full px-2 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-[0.12em] ring-1 ${
+                      toyotaLiveConnected
+                        ? "bg-[#0f2f25] text-[#32d583] ring-[#32d583]/30"
+                        : "bg-[#2e200f] text-[#f5a524] ring-[#f5a524]/30"
+                    }`}
+                  >
+                    {toyotaLiveConnected ? "LIVE SYNC" : "OFFLINE"}
+                  </span>
+                )}
+              </div>
               <p className="text-[11.5px] font-normal text-[#91a0b7]">{org.tagline}</p>
             </div>
 
@@ -163,9 +186,22 @@ export function OrganizationsClient({ organizations }: { organizations: Organiza
               {org.status}
             </button>
 
-            <PillButton href={`/orgs/${org.slug}`} variant="secondary">
-              Open Dashboard
-            </PillButton>
+            <div className="flex flex-wrap items-center gap-2">
+              {org.slug === "toyota-dealership" && toyotaAdminUrl && (
+                <a
+                  href={toyotaAdminUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 rounded-full bg-[#2e200f] px-3.5 py-2 text-[11.5px] font-semibold text-[#f5a524] ring-1 ring-[#f5a524]/30 transition-colors hover:bg-[#3b2913]"
+                >
+                  <span>Toyota Admin</span>
+                  <span aria-hidden="true">↗</span>
+                </a>
+              )}
+              <PillButton href={`/orgs/${org.slug}`} variant="secondary">
+                Open Dashboard
+              </PillButton>
+            </div>
           </DoubleBezel>
         ))}
       </section>
@@ -237,7 +273,7 @@ export function OrganizationsClient({ organizations }: { organizations: Organiza
 
           <div className="grid grid-cols-3 gap-3">
             <label className="flex flex-col gap-1.5">
-              <span className="text-[11px] font-medium text-[#91a0b7]">Revenue ($)</span>
+              <span className="text-[11px] font-medium text-[#91a0b7]">Revenue (₱)</span>
               <input
                 name="revenue_dollars"
                 type="number"

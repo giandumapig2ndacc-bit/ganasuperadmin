@@ -171,12 +171,19 @@ export function ProductsCatalogClient({ products, organizations }: ProductsCatal
                     {item.unit_price_label}
                   </td>
                   <td className="px-4 py-3.5 text-[#91a0b7]">
-                    <InlineEditPill
-                      value={item.availability}
-                      disabled={isPending}
-                      ariaLabel={`Edit availability for ${item.name}`}
-                      onSave={(next) => handleSaveAvailability(item.id, next)}
-                    />
+                    {item.isLive ? (
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-[#0f2f25] px-2.5 py-0.5 text-[11px] font-medium text-[#32d583] ring-1 ring-[#32d583]/25">
+                        <span className="size-1.5 rounded-full bg-[#32d583]" />
+                        {item.availability}
+                      </span>
+                    ) : (
+                      <InlineEditPill
+                        value={item.availability}
+                        disabled={isPending}
+                        ariaLabel={`Edit availability for ${item.name}`}
+                        onSave={(next) => handleSaveAvailability(item.id, next)}
+                      />
+                    )}
                   </td>
                   <td className="px-4 py-3.5 font-mono text-[11.5px] text-[#607089]">
                     {item.updated_label}
@@ -243,7 +250,7 @@ export function ProductsCatalogClient({ products, organizations }: ProductsCatal
               <input
                 name="unit_price_label"
                 required
-                placeholder="$28,900"
+                placeholder="₱1,250,000"
                 className="h-[42px] rounded-[12px] bg-[#050a14] px-3 font-mono text-[13px] text-[#f4f7fb] ring-1 ring-white/[0.08] focus:ring-[#f5a524]/60 focus:outline-none"
               />
             </label>

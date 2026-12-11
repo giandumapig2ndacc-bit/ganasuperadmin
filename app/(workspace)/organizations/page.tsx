@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { OrganizationsClient } from "@/components/OrganizationsClient";
 import { WorkspaceSkeleton } from "@/components/WorkspaceSkeleton";
 import { requireWorkspaceContext } from "@/lib/supabase/server";
+import { fetchToyotaSnapshot } from "@/lib/toyota";
 
 async function OrganizationsContent() {
   const { profile, organizations } = await requireWorkspaceContext();
@@ -12,7 +13,16 @@ async function OrganizationsContent() {
     redirect(ownOrg ? `/orgs/${ownOrg.slug}` : "/login");
   }
 
-  return <OrganizationsClient organizations={organizations} />;
+  const toyotaOrgId = organizations.find((o) => o.slug === "toyota-dealership")?.id;
+  const toyotaLive = await fetchToyotaSnapshot(toyotaOrgId);
+
+  return (
+    <OrganizationsClient
+      organizations={organizations}
+      toyotaLiveConnected={toyotaLive.connected}
+      toyotaAdminUrl={toyotaLive.adminUrl}
+    />
+  );
 }
 
 export default function OrganizationsPage() {
