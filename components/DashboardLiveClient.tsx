@@ -79,31 +79,22 @@ export function DashboardLiveClient({
 
   return (
     <>
-      {/* Executive Header & Global Organization Scope Selector */}
+      {/* Executive Topbar Strip & Greeting */}
       <header className="animate-reveal flex flex-col gap-4">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div className="flex flex-col gap-2">
-            <span className="w-fit rounded-full bg-[#2e200f] px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#f5a524] ring-1 ring-[#f5a524]/25">
-              Executive overview
-            </span>
-            <h1 className="text-[28px] font-semibold tracking-[-0.03em] text-[#f4f7fb] sm:text-[34px]">
-              Welcome, {adminFirstName}.
-            </h1>
-            <p className="text-[14px] font-normal text-[#91a0b7]">
-              {dashboard.selectedOrg
-                ? `Scoped performance for ${dashboard.selectedOrg.name}`
-                : "Cross-organization performance • Toyota Dealership live feed active"}
-            </p>
-          </div>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.06] pb-4">
+          <span className="w-fit rounded-full bg-[#2e200f] px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#f5a524] ring-1 ring-[#f5a524]/25">
+            Executive overview
+          </span>
 
-          <div className="flex w-full flex-wrap items-center gap-2.5 lg:w-auto lg:justify-end">
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
             <div className="relative flex w-full items-center sm:w-auto">
               <select
                 id="dashboard-org-scope"
+                name="organization"
                 aria-label="Filter dashboard by organization"
                 value={selectedOrgSlug}
                 onChange={(e) => handleOrgChange(e.target.value)}
-                className="h-[36px] w-full cursor-pointer appearance-none rounded-full bg-[#0a1322] pl-3.5 pr-9 text-[12px] font-medium text-[#f4f7fb] ring-1 ring-white/[0.1] transition-colors hover:ring-[#f5a524]/40 focus:ring-[#f5a524]/60 focus:outline-none sm:w-auto"
+                className="h-[34px] w-full cursor-pointer appearance-none rounded-full bg-[#0a1322] pl-3.5 pr-9 text-[12px] font-medium text-[#f4f7fb] ring-1 ring-white/[0.1] transition-colors hover:ring-[#f5a524]/40 focus:ring-[#f5a524]/60 focus:outline-none sm:w-auto"
               >
                 <option value="ALL">All organizations</option>
                 {dashboard.mergedOrganizations.map((org) => (
@@ -123,6 +114,17 @@ export function DashboardLiveClient({
 
             <LiveSyncBadge live={live} streamStatus={streamStatus} refreshing={refreshing} onRefresh={refresh} />
           </div>
+        </div>
+
+        <div className="flex flex-col gap-1">
+          <h1 className="text-[26px] font-semibold tracking-[-0.03em] text-[#f4f7fb] sm:text-[32px]">
+            Welcome, {adminFirstName}.
+          </h1>
+          <p className="text-[13.5px] font-normal text-[#91a0b7] sm:text-[14px]">
+            {dashboard.selectedOrg
+              ? `Scoped performance for ${dashboard.selectedOrg.name}`
+              : "Cross-organization performance • Toyota Dealership live feed active"}
+          </p>
         </div>
       </header>
 
@@ -168,10 +170,10 @@ export function DashboardLiveClient({
       </section>
 
       {/* Row 2: Revenue Over Time + Organization Contribution Donut */}
-      <section className="grid grid-cols-1 gap-4 xl:grid-cols-12">
+      <section className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <DoubleBezel
           style={{ animationDelay: "230ms" }}
-          className="animate-reveal min-w-0 xl:col-span-8"
+          className="animate-reveal min-w-0 lg:col-span-7 xl:col-span-8"
           innerClassName="flex flex-col justify-between gap-4 p-5 sm:p-6"
         >
           <div className="flex flex-wrap items-start justify-between gap-3">
@@ -187,6 +189,8 @@ export function DashboardLiveClient({
             <div className="flex flex-wrap items-center gap-2">
               <div className="relative flex items-center">
                 <select
+                  id="dashboard-chart-period"
+                  name="period"
                   aria-label="Chart time period"
                   value={period}
                   onChange={(e) => setPeriod(e.target.value as DashboardPeriod)}
@@ -237,7 +241,7 @@ export function DashboardLiveClient({
 
         <DoubleBezel
           style={{ animationDelay: "270ms" }}
-          className="animate-reveal min-w-0 xl:col-span-4"
+          className="animate-reveal min-w-0 lg:col-span-5 xl:col-span-4"
           innerClassName="flex flex-col justify-between gap-4 p-5 sm:p-6"
         >
           <div>
@@ -265,7 +269,7 @@ export function DashboardLiveClient({
       </section>
 
       {/* Row 3: Craft-Style 3-Column Analytics & Quick Insights */}
-      <section className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+      <section className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
         {/* Top-selling items */}
         <DoubleBezel
           style={{ animationDelay: "300ms" }}
@@ -413,8 +417,8 @@ export function DashboardLiveClient({
         {/* Quick Insights + Live Activity */}
         <DoubleBezel
           style={{ animationDelay: "360ms" }}
-          className="animate-reveal min-w-0"
-          innerClassName="flex flex-col justify-between gap-4 p-5 sm:p-6"
+          className="animate-reveal min-w-0 md:col-span-2 xl:col-span-1"
+          innerClassName="grid grid-cols-1 gap-5 p-5 sm:p-6 md:grid-cols-2 xl:grid-cols-1 xl:justify-between xl:gap-4"
         >
           <div className="flex flex-col gap-3">
             <div>
@@ -473,7 +477,7 @@ export function DashboardLiveClient({
             </div>
           </div>
 
-          <div className="border-t border-white/[0.06] pt-3">
+          <div className="border-t border-white/[0.06] pt-4 md:border-t-0 md:border-l md:pl-5 md:pt-0 xl:border-l-0 xl:border-t xl:pl-0 xl:pt-3">
             <div className="mb-2 flex items-center justify-between">
               <span className="text-[10.5px] font-semibold uppercase tracking-[0.16em] text-[#91a0b7]">
                 Recent activity

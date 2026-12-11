@@ -112,17 +112,17 @@ export function WorkspaceShell({ profile, organizations, children }: WorkspaceSh
         </div>
 
         {/* Desktop Detached Double-Bezel Sidebar Rail */}
-        <aside className="relative z-10 hidden shrink-0 lg:block lg:py-4 lg:pl-4">
-          <div className="sticky top-4 flex h-[calc(100dvh-2rem)] w-[262px] flex-col rounded-[28px] bg-white/[0.03] p-[5px] ring-1 ring-white/[0.08]">
-            <div className="flex h-full flex-col gap-7 overflow-y-auto rounded-[23px] bg-[#091220]/95 px-[18px] pb-[18px] pt-[22px] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
-              <Link href={brandHref} className="group flex items-center gap-3 px-1">
-                <div className="flex size-[38px] shrink-0 items-center justify-center rounded-[11px] bg-[#f5a524] shadow-[inset_0_1px_0_rgba(255,255,255,0.45)] transition-transform duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] group-hover:scale-105">
-                  <span className="text-[16px] font-extrabold leading-none text-[#07101f]">
+        <aside className="relative z-10 hidden shrink-0 lg:block lg:py-3.5 lg:pl-3.5">
+          <div className="sticky top-3.5 flex h-[calc(100dvh-1.75rem)] w-[224px] flex-col rounded-[26px] bg-white/[0.03] p-[5px] ring-1 ring-white/[0.08] xl:w-[244px]">
+            <div className="flex h-full flex-col gap-4 overflow-hidden rounded-[21px] bg-[#091220]/95 px-3.5 py-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
+              <Link href={brandHref} className="group flex shrink-0 items-center gap-3 px-1">
+                <div className="flex size-[36px] shrink-0 items-center justify-center rounded-[11px] bg-[#f5a524] shadow-[inset_0_1px_0_rgba(255,255,255,0.45)] transition-transform duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] group-hover:scale-105">
+                  <span className="text-[15px] font-extrabold leading-none text-[#07101f]">
                     SD
                   </span>
                 </div>
-                <div className="flex flex-col gap-[3px]">
-                  <span className="text-[15px] font-semibold tracking-[-0.02em] text-[#f4f7fb]">
+                <div className="flex flex-col gap-[2px]">
+                  <span className="text-[14.5px] font-semibold tracking-[-0.02em] text-[#f4f7fb]">
                     System Design
                   </span>
                   <span className="text-[9px] font-semibold uppercase tracking-[0.2em] text-[#f5a524]">
@@ -131,33 +131,33 @@ export function WorkspaceShell({ profile, organizations, children }: WorkspaceSh
                 </div>
               </Link>
 
-              <nav className="flex flex-col gap-1.5" aria-label="Primary navigation">
+              <nav className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto pr-0.5" aria-label="Primary navigation">
                 {navItems.map((item) => (
                   <Link
                     key={item.href}
                     href={item.href}
-                    className={`flex h-[42px] w-full items-center gap-3 rounded-full px-3.5 text-[13px] transition-all duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] active:scale-[0.98] ${
+                    className={`flex h-[38px] w-full shrink-0 items-center gap-2.5 rounded-full px-3 text-[12.5px] transition-all duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] active:scale-[0.98] ${
                       item.active
                         ? "bg-[#2e200f] font-semibold text-[#f4f7fb] ring-1 ring-[#f5a524]/35 shadow-[inset_0_1px_0_rgba(245,165,36,0.18)]"
                         : "font-medium text-[#91a0b7] hover:bg-white/[0.04] hover:text-[#f4f7fb]"
                     }`}
                   >
-                    <img src={item.icon} alt="" width={17} height={17} className="shrink-0" />
+                    <img src={item.icon} alt="" width={16} height={16} className="shrink-0" />
                     <span className="truncate">{item.label}</span>
                   </Link>
                 ))}
               </nav>
 
-              <div className="mt-auto rounded-[18px] bg-white/[0.025] p-1 ring-1 ring-white/[0.06]">
-                <div className="flex flex-col gap-1 rounded-[14px] bg-[#0c1627] p-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
+              <div className="mt-auto shrink-0 rounded-[16px] bg-white/[0.025] p-1 ring-1 ring-white/[0.06]">
+                <div className="flex flex-col gap-0.5 rounded-[12px] bg-[#0c1627] p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
                   <p className="text-[9px] font-semibold uppercase tracking-[0.2em] text-[#f5a524]">
                     {isSuperAdmin ? "Super admin" : "Org admin"}
                   </p>
-                  <p className="truncate text-[13px] font-semibold text-[#f4f7fb]">
+                  <p className="truncate text-[12.5px] font-semibold text-[#f4f7fb]">
                     {profile.full_name}
                   </p>
-                  <p className="truncate font-mono text-[11px] text-[#91a0b7]">{profile.email}</p>
-                  <form action={signOutAction} className="pt-2">
+                  <p className="truncate font-mono text-[10.5px] text-[#91a0b7]">{profile.email}</p>
+                  <form action={signOutAction} className="pt-1.5">
                     <button
                       type="submit"
                       className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-white/[0.04] px-3 py-1 text-[11px] font-medium text-[#91a0b7] ring-1 ring-white/[0.07] transition-all duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] hover:bg-white/[0.08] hover:text-[#f5a524] active:scale-[0.97]"
@@ -173,7 +173,7 @@ export function WorkspaceShell({ profile, organizations, children }: WorkspaceSh
         </aside>
 
         {/* Mobile & Tablet Detached Fluid Island Header */}
-        <header className="sticky top-3 z-40 mx-auto mt-3 flex w-[calc(100%-2rem)] max-w-[1280px] items-center justify-between rounded-full bg-[#0a1322]/85 px-3 py-2 ring-1 ring-white/[0.1] backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.1)] sm:w-[calc(100%-4rem)] lg:hidden">
+        <header className="sticky top-3 z-40 mx-auto mt-3 flex w-[calc(100%-2rem)] max-w-[1600px] items-center justify-between rounded-full bg-[#0a1322]/85 px-3 py-2 ring-1 ring-white/[0.1] backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.1)] sm:w-[calc(100%-3rem)] lg:hidden">
           <Link href={brandHref} onClick={() => setMobileOpen(false)} className="flex items-center gap-2.5 pl-1">
             <div className="flex size-8 items-center justify-center rounded-full bg-[#f5a524]">
               <span className="text-[13px] font-extrabold text-[#07101f]">SD</span>
@@ -261,7 +261,7 @@ export function WorkspaceShell({ profile, organizations, children }: WorkspaceSh
         </div>
 
         {/* Main Workspace Canvas (no z-index stacking context so fixed z-50 modals layer above the sticky z-40 header) */}
-        <main className="relative mx-auto flex w-full max-w-[1280px] min-w-0 flex-1 flex-col gap-6 overflow-x-clip px-4 pb-16 pt-5 sm:gap-7 sm:px-8 sm:pt-8 lg:px-10 lg:py-9">
+        <main className="relative mx-auto flex w-full max-w-[1600px] min-w-0 flex-1 flex-col gap-6 overflow-x-clip px-4 pb-16 pt-5 sm:gap-7 sm:px-6 sm:pt-7 lg:px-7 lg:py-7 xl:px-8">
           {children}
         </main>
       </div>

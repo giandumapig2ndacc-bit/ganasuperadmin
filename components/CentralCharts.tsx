@@ -62,7 +62,7 @@ export function RevenueOverTimeChart({ series, scopedOrgName }: RevenueOverTimeC
       <div className="rounded-[14px] bg-[#060c18] p-3 ring-1 ring-white/[0.06] sm:p-4">
         <svg
           viewBox={`0 0 ${width} ${height}`}
-          className="h-auto w-full overflow-visible select-none"
+          className="h-auto max-h-[225px] w-full overflow-visible select-none"
           role="img"
           aria-label="Monthly revenue line chart"
         >
@@ -197,8 +197,8 @@ export function OrgContributionDonut({
     selectedSlug === "ALL" ? null : slices.find((s) => s.slug === selectedSlug) ?? null;
 
   return (
-    <div className="flex flex-col items-center gap-5">
-      <div className="relative flex size-[176px] items-center justify-center">
+    <div className="flex flex-col items-center gap-4">
+      <div className="relative flex size-[152px] items-center justify-center xl:size-[164px]">
         <svg viewBox="0 0 176 176" className="size-full -rotate-90" role="img" aria-label="Revenue share by organization">
           <circle
             cx="88"

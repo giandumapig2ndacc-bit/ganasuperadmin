@@ -137,7 +137,7 @@ export function LiveSyncBadge({
     <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
       <span
         title={live.error ?? "Subscribed to live Supabase Realtime stream (zero polling)"}
-        className={`inline-flex min-h-[34px] items-center gap-2 rounded-full px-3 py-1.5 text-[11px] font-medium ring-1 ${
+        className={`inline-flex min-h-[34px] items-center gap-2 whitespace-nowrap rounded-full px-3 py-1.5 text-[11px] font-medium ring-1 ${
           isHealthy
             ? "bg-[#0f2f25] text-[#32d583] ring-[#32d583]/30"
             : "bg-[#2e200f] text-[#f5a524] ring-[#f5a524]/30"
@@ -155,7 +155,7 @@ export function LiveSyncBadge({
         type="button"
         onClick={onRefresh}
         disabled={refreshing}
-        className="min-h-[34px] cursor-pointer rounded-full bg-white/[0.05] px-3.5 py-1.5 text-[11px] font-semibold text-[#f4f7fb] ring-1 ring-white/[0.1] transition-all duration-300 hover:bg-white/[0.09] hover:ring-[#f5a524]/40 disabled:opacity-60"
+        className="min-h-[34px] cursor-pointer whitespace-nowrap rounded-full bg-white/[0.05] px-3.5 py-1.5 text-[11px] font-semibold text-[#f4f7fb] ring-1 ring-white/[0.1] transition-all duration-300 hover:bg-white/[0.09] hover:ring-[#f5a524]/40 disabled:opacity-60"
       >
         {refreshing ? "Syncing..." : "Refresh"}
       </button>
@@ -165,7 +165,7 @@ export function LiveSyncBadge({
           href={live.adminUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex min-h-[34px] items-center gap-1.5 rounded-full bg-[#2e200f] px-3.5 py-1.5 text-[11px] font-semibold text-[#f5a524] ring-1 ring-[#f5a524]/30 transition-all duration-300 hover:bg-[#3b2913]"
+          className="inline-flex min-h-[34px] items-center gap-1.5 whitespace-nowrap rounded-full bg-[#2e200f] px-3.5 py-1.5 text-[11px] font-semibold text-[#f5a524] ring-1 ring-[#f5a524]/30 transition-all duration-300 hover:bg-[#3b2913]"
         >
           <span>Open Toyota Admin</span>
           <span aria-hidden="true">↗</span>

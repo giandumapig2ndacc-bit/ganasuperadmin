@@ -38,7 +38,7 @@ export function KpiCard({
       tone={featured ? "amber" : "default"}
       style={{ animationDelay: `${delayMs}ms` }}
       className={`animate-reveal min-w-0 transition-transform duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] hover:-translate-y-0.5 ${className}`}
-      innerClassName={`flex min-w-0 flex-col justify-between gap-[14px] ${featured ? "p-[20px] sm:p-[22px]" : "p-[16px] sm:p-[18px]"}`}
+      innerClassName="flex min-w-0 flex-col justify-between gap-3 p-4 sm:p-5"
     >
       <div className="flex items-center justify-between gap-3">
         <p className="min-w-0 text-[10px] font-semibold uppercase tracking-[0.16em] text-[#91a0b7]">
@@ -51,7 +51,9 @@ export function KpiCard({
 
       <p
         className={`break-words font-mono font-semibold tabular-nums tracking-[-0.03em] text-[#f4f7fb] ${
-          featured ? "text-[30px] leading-none sm:text-[34px] xl:text-[38px]" : "text-[22px] leading-tight sm:text-[26px]"
+          featured
+            ? "text-[26px] leading-none sm:text-[30px] 2xl:text-[34px]"
+            : "text-[22px] leading-tight sm:text-[24px] 2xl:text-[26px]"
         }`}
       >
         {value}
