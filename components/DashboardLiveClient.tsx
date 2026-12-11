@@ -6,6 +6,7 @@ import { KpiCard } from "@/components/KpiCard";
 import { DoubleBezel } from "@/components/ui/DoubleBezel";
 import { LiveSyncBadge, useToyotaLive } from "@/components/ui/LiveSyncBadge";
 import { PillButton } from "@/components/ui/PillButton";
+import { useWorkspaceRealtime } from "@/components/ui/useWorkspaceRealtime";
 import {
   computeCentralDashboardData,
   type DashboardPeriod,
@@ -36,7 +37,8 @@ export function DashboardLiveClient({
   activityLogs,
   initialToyotaLive,
 }: DashboardLiveClientProps) {
-  const { live, refreshing, refresh } = useToyotaLive(initialToyotaLive, true);
+  const { live, streamStatus, refreshing, refresh } = useToyotaLive(initialToyotaLive, true);
+  useWorkspaceRealtime(["organizations", "products", "activity_logs"]);
   const [selectedOrgSlug, setSelectedOrgSlug] = useState<string>("ALL");
   const [period, setPeriod] = useState<DashboardPeriod>("12m");
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
@@ -119,7 +121,7 @@ export function DashboardLiveClient({
               />
             </div>
 
-            <LiveSyncBadge live={live} refreshing={refreshing} onRefresh={refresh} />
+            <LiveSyncBadge live={live} streamStatus={streamStatus} refreshing={refreshing} onRefresh={refresh} />
           </div>
         </div>
       </header>

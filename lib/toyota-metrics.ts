@@ -124,6 +124,82 @@ export interface ToyotaLiveSnapshot {
   categoryMix: ToyotaCategoryStat[];
 }
 
+export type ToyotaRealtimeEvent =
+  | { type: "status"; status: "connecting" | "live" | "reconnecting" | "offline" }
+  | { type: "snapshot"; payload: ToyotaLiveResult };
+
+export function createToyotaBroadcastHub(deps: {
+  startUpstream: (onChange: () => void, onStatus: (s: "connecting" | "live" | "reconnecting" | "offline") => void) => () => void;
+  fetchSnapshot: () => Promise<ToyotaLiveResult>;
+  debounceMs?: number;
+}) {
+  const listeners = new Set<(ev: ToyotaRealtimeEvent) => void>();
+  let stopUpstream: (() => void) | null = null;
+  let debounceTimer: ReturnType<typeof setTimeout> | null = null;
+  let currentStatus: "connecting" | "live" | "reconnecting" | "offline" = "connecting";
+  let inflight = false;
+  let rerunPending = false;
+
+  const broadcast = (ev: ToyotaRealtimeEvent) => {
+    for (const fn of listeners) fn(ev);
+  };
+
+  const runFetch = async () => {
+    if (inflight) {
+      rerunPending = true;
+      return;
+    }
+    inflight = true;
+    try {
+      const payload = await deps.fetchSnapshot();
+      broadcast({ type: "snapshot", payload });
+    } finally {
+      inflight = false;
+      if (rerunPending && listeners.size > 0) {
+        rerunPending = false;
+        void runFetch();
+      }
+    }
+  };
+
+  const scheduleRefresh = () => {
+    if (debounceTimer) clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(() => {
+      debounceTimer = null;
+      void runFetch();
+    }, deps.debounceMs ?? 200);
+  };
+
+  return {
+    subscribe(listener: (ev: ToyotaRealtimeEvent) => void) {
+      listeners.add(listener);
+      listener({ type: "status", status: currentStatus });
+
+      if (listeners.size === 1) {
+        currentStatus = "connecting";
+        stopUpstream = deps.startUpstream(scheduleRefresh, (status) => {
+          currentStatus = status;
+          broadcast({ type: "status", status });
+        });
+      }
+
+      return () => {
+        listeners.delete(listener);
+        if (listeners.size === 0) {
+          if (debounceTimer) {
+            clearTimeout(debounceTimer);
+            debounceTimer = null;
+          }
+          stopUpstream?.();
+          stopUpstream = null;
+          currentStatus = "connecting";
+        }
+      };
+    },
+    listenerCount: () => listeners.size,
+  };
+}
+
 export interface ToyotaLiveResult {
   connected: boolean;
   fetchedAt: string;

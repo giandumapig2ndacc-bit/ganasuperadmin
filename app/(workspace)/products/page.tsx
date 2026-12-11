@@ -26,16 +26,13 @@ async function ProductsContent() {
     fetchToyotaSnapshot(toyotaOrgId),
   ]);
 
-  const dbProducts = (productsData ?? []) as Product[];
-  const mergedProducts =
-    toyotaLive.connected && toyotaLive.snapshot
-      ? [
-          ...dbProducts.filter((p) => p.organizations?.slug !== "toyota-dealership"),
-          ...toyotaLive.snapshot.products,
-        ]
-      : dbProducts;
-
-  return <ProductsCatalogClient products={mergedProducts} organizations={organizations} />;
+  return (
+    <ProductsCatalogClient
+      products={(productsData ?? []) as Product[]}
+      organizations={organizations}
+      initialToyotaLive={toyotaLive}
+    />
+  );
 }
 
 export default function ConsolidatedProductsPage() {

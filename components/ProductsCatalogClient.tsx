@@ -4,27 +4,46 @@ import { useMemo, useState, useTransition } from "react";
 import { createProductAction, updateProductAvailabilityAction } from "@/app/actions";
 import { DoubleBezel } from "@/components/ui/DoubleBezel";
 import { InlineEditPill } from "@/components/ui/InlineEditPill";
+import { useToyotaLive } from "@/components/ui/LiveSyncBadge";
 import { ModalShell } from "@/components/ui/ModalShell";
 import { PillButton } from "@/components/ui/PillButton";
 import { useToast } from "@/components/ui/ToastProvider";
+import { useWorkspaceRealtime } from "@/components/ui/useWorkspaceRealtime";
+import type { ToyotaLiveResult } from "@/lib/toyota-metrics";
 import type { Organization, Product } from "@/lib/types";
 
 interface ProductsCatalogClientProps {
   products: Product[];
   organizations: Organization[];
+  initialToyotaLive: ToyotaLiveResult;
 }
 
-export function ProductsCatalogClient({ products, organizations }: ProductsCatalogClientProps) {
+export function ProductsCatalogClient({
+  products,
+  organizations,
+  initialToyotaLive,
+}: ProductsCatalogClientProps) {
   const [search, setSearch] = useState("");
   const [orgFilter, setOrgFilter] = useState("ALL");
   const [modalOpen, setModalOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   const { pushToast } = useToast();
+  const { live } = useToyotaLive(initialToyotaLive, true);
+  useWorkspaceRealtime(["products"]);
+
+  const mergedProducts = useMemo(() => {
+    const snap = live?.connected ? live.snapshot : null;
+    if (!snap) return products;
+    return [
+      ...products.filter((p) => p.organizations?.slug !== "toyota-dealership"),
+      ...snap.products,
+    ];
+  }, [products, live]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return products.filter((p) => {
+    return mergedProducts.filter((p) => {
       const matchesOrg = orgFilter === "ALL" || p.organization_id === orgFilter;
       if (!matchesOrg) return false;
       if (!q) return true;
@@ -34,7 +53,7 @@ export function ProductsCatalogClient({ products, organizations }: ProductsCatal
         (p.organizations?.name ?? "").toLowerCase().includes(q)
       );
     });
-  }, [products, search, orgFilter]);
+  }, [mergedProducts, search, orgFilter]);
 
   function handleCreate(formData: FormData) {
     setError(null);

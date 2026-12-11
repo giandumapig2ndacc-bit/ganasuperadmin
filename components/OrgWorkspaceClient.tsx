@@ -13,6 +13,7 @@ import { LiveSyncBadge, useToyotaLive } from "@/components/ui/LiveSyncBadge";
 import { ModalShell } from "@/components/ui/ModalShell";
 import { PillButton } from "@/components/ui/PillButton";
 import { useToast } from "@/components/ui/ToastProvider";
+import { useWorkspaceRealtime } from "@/components/ui/useWorkspaceRealtime";
 import type { ToyotaLiveResult, ToyotaPipelineStage } from "@/lib/toyota-metrics";
 import type { Organization, OrgRecord, PipelineStage } from "@/lib/types";
 
@@ -37,7 +38,11 @@ export function OrgWorkspaceClient({
   const { pushToast } = useToast();
 
   const isToyotaWorkspace = Boolean(initialToyotaLive);
-  const { live, refreshing, refresh } = useToyotaLive(initialToyotaLive, isToyotaWorkspace);
+  const { live, streamStatus, refreshing, refresh } = useToyotaLive(
+    initialToyotaLive,
+    isToyotaWorkspace
+  );
+  useWorkspaceRealtime(["org_records", "pipeline_stages"], organization.id, !isToyotaWorkspace);
   const liveSnap = live?.connected ? live.snapshot : null;
   const isReadOnlyLive = Boolean(liveSnap);
 
@@ -144,7 +149,7 @@ export function OrgWorkspaceClient({
         </div>
 
         {isToyotaWorkspace && (
-          <LiveSyncBadge live={live} refreshing={refreshing} onRefresh={refresh} />
+          <LiveSyncBadge live={live} streamStatus={streamStatus} refreshing={refreshing} onRefresh={refresh} />
         )}
       </header>
 

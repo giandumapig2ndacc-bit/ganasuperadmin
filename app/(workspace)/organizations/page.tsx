@@ -19,8 +19,7 @@ async function OrganizationsContent() {
   return (
     <OrganizationsClient
       organizations={organizations}
-      toyotaLiveConnected={toyotaLive.connected}
-      toyotaAdminUrl={toyotaLive.adminUrl}
+      initialToyotaLive={toyotaLive}
     />
   );
 }

@@ -3,9 +3,12 @@
 import { useState, useTransition } from "react";
 import { createOrganizationAction, toggleOrganizationStatusAction } from "@/app/actions";
 import { DoubleBezel } from "@/components/ui/DoubleBezel";
+import { useToyotaLive } from "@/components/ui/LiveSyncBadge";
 import { ModalShell } from "@/components/ui/ModalShell";
 import { PillButton } from "@/components/ui/PillButton";
 import { useToast } from "@/components/ui/ToastProvider";
+import { useWorkspaceRealtime } from "@/components/ui/useWorkspaceRealtime";
+import type { ToyotaLiveResult } from "@/lib/toyota-metrics";
 import type { IconKey, Organization } from "@/lib/types";
 
 function getOrgRowIcon(iconKey: IconKey): string {
@@ -23,19 +26,27 @@ function getOrgRowIcon(iconKey: IconKey): string {
 
 interface OrganizationsClientProps {
   organizations: Organization[];
-  toyotaLiveConnected?: boolean;
-  toyotaAdminUrl?: string;
+  initialToyotaLive: ToyotaLiveResult;
 }
 
 export function OrganizationsClient({
   organizations,
-  toyotaLiveConnected = false,
-  toyotaAdminUrl,
+  initialToyotaLive,
 }: OrganizationsClientProps) {
   const [modalOpen, setModalOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   const { pushToast } = useToast();
+  const { live, streamStatus } = useToyotaLive(initialToyotaLive, true);
+  useWorkspaceRealtime(["organizations"]);
+
+  const toyotaLiveConnected = Boolean(live?.connected);
+  const toyotaAdminUrl = live?.adminUrl ?? initialToyotaLive.adminUrl;
+  const toyotaStatusLabel = !toyotaLiveConnected
+    ? "OFFLINE"
+    : streamStatus === "reconnecting"
+    ? "RECONNECTING"
+    : "REALTIME";
 
   const activeCount = organizations.filter((o) => o.status === "ACTIVE").length;
 
@@ -159,7 +170,7 @@ export function OrganizationsClient({
                           : "bg-[#2e200f] text-[#f5a524] ring-[#f5a524]/30"
                       }`}
                     >
-                      {toyotaLiveConnected ? "LIVE SYNC" : "OFFLINE"}
+                      {toyotaStatusLabel}
                     </span>
                   )}
                 </div>

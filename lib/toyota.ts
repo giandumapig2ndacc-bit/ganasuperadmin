@@ -15,53 +15,84 @@ const DEFAULT_TOYOTA_ADMIN_URL = "https://toyotaadealershipadmin.vercel.app";
 
 // shortcut: in-memory token cache per Node instance; set TOYOTA_SUPABASE_SERVICE_ROLE_KEY to skip cold-start sign-ins on serverless
 let cachedToken: { accessToken: string; expiresAtMs: number } | null = null;
+let inFlightSignIn: Promise<{ accessToken: string; expiresAtMs: number } | { error: string }> | null =
+  null;
 
-async function getToyotaClient(): Promise<{ client: SupabaseClient | null; error?: string }> {
+async function ensureToyotaAccessToken(
+  url: string,
+  publishableKey: string,
+  email: string,
+  password: string
+): Promise<{ accessToken: string; expiresAtMs: number } | { error: string }> {
+  if (cachedToken && Date.now() < cachedToken.expiresAtMs - 60_000) {
+    return cachedToken;
+  }
+  if (!inFlightSignIn) {
+    inFlightSignIn = (async () => {
+      try {
+        const authClient = createClient(url, publishableKey, {
+          auth: { persistSession: false, autoRefreshToken: false },
+        });
+        const { data, error } = await authClient.auth.signInWithPassword({ email, password });
+        if (error || !data.session?.access_token) {
+          cachedToken = null;
+          return { error: error?.message ?? "Toyota Supabase auth failed." };
+        }
+        const expiresAtMs = (data.session.expires_at ?? Math.floor(Date.now() / 1000) + 3000) * 1000;
+        cachedToken = { accessToken: data.session.access_token, expiresAtMs };
+        return cachedToken;
+      } finally {
+        inFlightSignIn = null;
+      }
+    })();
+  }
+  return inFlightSignIn;
+}
+
+export async function getToyotaRealtimeConfig(): Promise<
+  { url: string; apiKey: string; accessToken: string; expiresAtMs?: number } | { error: string }
+> {
   const url = process.env.TOYOTA_SUPABASE_URL?.trim();
   const serviceKey = process.env.TOYOTA_SUPABASE_SERVICE_ROLE_KEY?.trim();
   const publishableKey = process.env.TOYOTA_SUPABASE_PUBLISHABLE_KEY?.trim();
 
-  if (!url) {
-    return { client: null, error: "TOYOTA_SUPABASE_URL is not configured." };
+  if (!url) return { error: "TOYOTA_SUPABASE_URL is not configured." };
+  if (serviceKey) return { url, apiKey: serviceKey, accessToken: serviceKey };
+
+  const email = process.env.TOYOTA_ADMIN_EMAIL?.trim();
+  const password = process.env.TOYOTA_ADMIN_PASSWORD;
+  if (!publishableKey || !email || !password) {
+    return {
+      error: "Configure TOYOTA_SUPABASE_SERVICE_ROLE_KEY or Toyota admin credentials in .env.local.",
+    };
   }
 
+  const tokenRes = await ensureToyotaAccessToken(url, publishableKey, email, password);
+  if ("error" in tokenRes) return tokenRes;
+  return { url, apiKey: publishableKey, accessToken: tokenRes.accessToken, expiresAtMs: tokenRes.expiresAtMs };
+}
+
+async function getToyotaClient(): Promise<{ client: SupabaseClient | null; error?: string }> {
+  const cfg = await getToyotaRealtimeConfig();
+  if ("error" in cfg) {
+    return { client: null, error: cfg.error };
+  }
+
+  const serviceKey = process.env.TOYOTA_SUPABASE_SERVICE_ROLE_KEY?.trim();
   if (serviceKey) {
     return {
-      client: createClient(url, serviceKey, {
+      client: createClient(cfg.url, cfg.apiKey, {
         auth: { persistSession: false, autoRefreshToken: false },
       }),
     };
   }
 
-  const email = process.env.TOYOTA_ADMIN_EMAIL?.trim();
-  const password = process.env.TOYOTA_ADMIN_PASSWORD;
-
-  if (!publishableKey || !email || !password) {
-    return {
-      client: null,
-      error: "Configure TOYOTA_SUPABASE_SERVICE_ROLE_KEY or Toyota admin credentials in .env.local.",
-    };
-  }
-
-  if (!cachedToken || Date.now() >= cachedToken.expiresAtMs - 60_000) {
-    const authClient = createClient(url, publishableKey, {
-      auth: { persistSession: false, autoRefreshToken: false },
-    });
-    const { data, error } = await authClient.auth.signInWithPassword({ email, password });
-    if (error || !data.session?.access_token) {
-      cachedToken = null;
-      return { client: null, error: error?.message ?? "Toyota Supabase auth failed." };
-    }
-    const expiresAtMs = (data.session.expires_at ?? Math.floor(Date.now() / 1000) + 3000) * 1000;
-    cachedToken = { accessToken: data.session.access_token, expiresAtMs };
-  }
-
   return {
-    client: createClient(url, publishableKey, {
+    client: createClient(cfg.url, cfg.apiKey, {
       auth: { persistSession: false, autoRefreshToken: false },
       global: {
         headers: {
-          Authorization: `Bearer ${cachedToken.accessToken}`,
+          Authorization: `Bearer ${cfg.accessToken}`,
         },
       },
     }),
@@ -75,8 +106,8 @@ async function fetchPaged<T>(
   fetchPage: (
     from: number,
     to: number
-  ) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>
-): Promise<{ data: T[] | null; error: { message: string } | null }> {
+  ) => PromiseLike<{ data: T[] | null; error: { message: string; code?: string } | null }>
+): Promise<{ data: T[] | null; error: { message: string; code?: string } | null }> {
   const rows: T[] = [];
   for (let page = 0; page < MAX_PAGES; page++) {
     const from = page * PAGE_SIZE;
@@ -125,6 +156,38 @@ async function queryToyotaTables(client: SupabaseClient) {
   ]);
 }
 
+export async function authorizeToyotaAccess(
+  supabase: SupabaseClient
+): Promise<{ ok: true; toyotaOrgId?: string } | { ok: false; status: 401 | 403; error: string }> {
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return { ok: false, status: 401, error: "Unauthorized" };
+  }
+
+  if (user.app_metadata?.role === "super_admin") {
+    const { data: toyotaOrg } = await supabase
+      .from("organizations")
+      .select("id")
+      .eq("slug", "toyota-dealership")
+      .maybeSingle();
+    return { ok: true, toyotaOrgId: toyotaOrg?.id };
+  }
+
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("organization_id, organizations(slug)")
+    .eq("id", user.id)
+    .single();
+  const orgData = profile?.organizations as unknown as { slug: string } | null;
+  if (orgData?.slug !== "toyota-dealership") {
+    return { ok: false, status: 403, error: "Forbidden" };
+  }
+  return { ok: true, toyotaOrgId: profile?.organization_id ?? undefined };
+}
+
 export async function fetchToyotaSnapshot(toyotaOrgId?: string): Promise<ToyotaLiveResult> {
   const adminUrl = process.env.TOYOTA_ADMIN_URL?.trim() || DEFAULT_TOYOTA_ADMIN_URL;
   const fetchedAt = new Date().toISOString();
@@ -137,9 +200,12 @@ export async function fetchToyotaSnapshot(toyotaOrgId?: string): Promise<ToyotaL
   try {
     let results = await queryToyotaTables(client);
 
-    // If cached token expired early, clear cache and retry once.
+    // If cached JWT expired early, clear cache and retry once.
     const firstErr = results.find((r) => r.error)?.error;
-    if (firstErr && cachedToken && !process.env.TOYOTA_SUPABASE_SERVICE_ROLE_KEY) {
+    const isAuthErr =
+      firstErr &&
+      (firstErr.code === "PGRST301" || /jwt|expired|unauthorized/i.test(firstErr.message));
+    if (isAuthErr && cachedToken && !process.env.TOYOTA_SUPABASE_SERVICE_ROLE_KEY) {
       cachedToken = null;
       const retry = await getToyotaClient();
       if (retry.client) {

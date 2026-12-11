@@ -3,10 +3,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ToyotaLiveResult } from "@/lib/toyota-metrics";
 
-const POLL_INTERVAL_MS = 8_000;
+export type ToyotaStreamStatus = "connecting" | "live" | "reconnecting" | "offline";
 
 export function useToyotaLive(initial: ToyotaLiveResult | null, enabled = true) {
   const [live, setLive] = useState<ToyotaLiveResult | null>(initial);
+  const [streamStatus, setStreamStatus] = useState<ToyotaStreamStatus>(
+    initial?.connected ? "connecting" : "offline"
+  );
   const [refreshing, setRefreshing] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
   const seqRef = useRef(0);
@@ -28,20 +31,24 @@ export function useToyotaLive(initial: ToyotaLiveResult | null, enabled = true) 
       if (res.ok) {
         const data = (await res.json()) as ToyotaLiveResult;
         setLive(data);
+        if (!data.connected) setStreamStatus("offline");
       } else {
+        setStreamStatus("offline");
         setLive((prev) =>
           prev
             ? {
                 ...prev,
                 connected: false,
-                error: res.status === 401 ? "Session expired. Please sign in again." : `Sync error (${res.status})`,
+                error:
+                  res.status === 401
+                    ? "Session expired. Please sign in again."
+                    : `Sync error (${res.status})`,
               }
             : prev
         );
       }
     } catch (err) {
       if ((err as { name?: string })?.name === "AbortError") return;
-      // Preserve last known snapshot on transient network errors.
     } finally {
       if (reqId === seqRef.current) {
         setRefreshing(false);
@@ -52,31 +59,49 @@ export function useToyotaLive(initial: ToyotaLiveResult | null, enabled = true) 
   useEffect(() => {
     if (!enabled) return;
 
-    const timer = setInterval(() => {
-      if (document.visibilityState === "visible") {
-        void refresh();
-      }
-    }, POLL_INTERVAL_MS);
+    const es = new EventSource("/api/live/toyota/stream");
 
-    const onVisibility = () => {
-      if (document.visibilityState === "visible") {
-        void refresh();
+    es.addEventListener("status", (event) => {
+      try {
+        const parsed = JSON.parse((event as MessageEvent).data) as { status: ToyotaStreamStatus };
+        setStreamStatus(parsed.status);
+      } catch {
+        // Ignore malformed status frame.
       }
+    });
+
+    es.addEventListener("snapshot", (event) => {
+      try {
+        const data = JSON.parse((event as MessageEvent).data) as ToyotaLiveResult;
+        setLive(data);
+        if (!data.connected) setStreamStatus("offline");
+      } catch {
+        // Ignore malformed snapshot frame.
+      }
+    });
+
+    es.onerror = () => {
+      setStreamStatus((prev) => (prev === "offline" ? "offline" : "reconnecting"));
     };
 
-    document.addEventListener("visibilitychange", onVisibility);
+    const onOnline = () => {
+      void refresh();
+    };
+    window.addEventListener("online", onOnline);
+
     return () => {
-      clearInterval(timer);
-      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("online", onOnline);
+      es.close();
       abortRef.current?.abort();
     };
   }, [enabled, refresh]);
 
-  return { live, refreshing, refresh };
+  return { live, streamStatus, refreshing, refresh };
 }
 
 interface LiveSyncBadgeProps {
   live: ToyotaLiveResult | null;
+  streamStatus?: ToyotaStreamStatus;
   refreshing: boolean;
   onRefresh: () => void;
   showAdminLink?: boolean;
@@ -84,37 +109,46 @@ interface LiveSyncBadgeProps {
 
 export function LiveSyncBadge({
   live,
+  streamStatus = "live",
   refreshing,
   onRefresh,
   showAdminLink = true,
 }: LiveSyncBadgeProps) {
   if (!live) return null;
 
-  const syncedLabel = live.connected
-    ? `Live · Toyota synced ${new Date(live.fetchedAt).toLocaleTimeString("en-US", {
-        hour: "2-digit",
-        minute: "2-digit",
-        second: "2-digit",
-        timeZone: "Asia/Manila",
-      })}`
-    : "Toyota sync offline";
+  const timeLabel = new Date(live.fetchedAt).toLocaleTimeString("en-US", {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    timeZone: "Asia/Manila",
+  });
+
+  const label = !live.connected || streamStatus === "offline"
+    ? "Toyota sync offline"
+    : streamStatus === "reconnecting"
+    ? "Reconnecting realtime..."
+    : streamStatus === "connecting"
+    ? `Connecting realtime · ${timeLabel}`
+    : `Realtime · Synced ${timeLabel}`;
+
+  const isHealthy = live.connected && streamStatus === "live";
 
   return (
     <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
       <span
-        title={live.error ?? "Polling live Toyota Supabase every 8s"}
+        title={live.error ?? "Subscribed to live Supabase Realtime stream (zero polling)"}
         className={`inline-flex min-h-[34px] items-center gap-2 rounded-full px-3 py-1.5 text-[11px] font-medium ring-1 ${
-          live.connected
+          isHealthy
             ? "bg-[#0f2f25] text-[#32d583] ring-[#32d583]/30"
             : "bg-[#2e200f] text-[#f5a524] ring-[#f5a524]/30"
         }`}
       >
         <span
           className={`size-2 shrink-0 rounded-full ${
-            live.connected ? "animate-pulse bg-[#32d583]" : "bg-[#f5a524]"
+            isHealthy ? "animate-pulse bg-[#32d583]" : "bg-[#f5a524]"
           }`}
         />
-        <span className="font-mono text-[10.5px]">{syncedLabel}</span>
+        <span className="font-mono text-[10.5px]">{label}</span>
       </span>
 
       <button
