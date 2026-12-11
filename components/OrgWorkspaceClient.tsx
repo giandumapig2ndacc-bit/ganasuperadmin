@@ -88,6 +88,24 @@ export function OrgWorkspaceClient({
     });
   }
 
+  function renderRecordStatus(rec: OrgRecord) {
+    if (isReadOnlyLive) {
+      return (
+        <span className="rounded-full bg-white/[0.04] px-2.5 py-0.5 text-[11.5px] text-[#f4f7fb] ring-1 ring-white/[0.08]">
+          {rec.status}
+        </span>
+      );
+    }
+    return (
+      <InlineEditPill
+        value={rec.status}
+        disabled={isPending}
+        ariaLabel={`Edit status for ${rec.reference_code}`}
+        onSave={(next) => handleSaveStatus(rec.id, next)}
+      />
+    );
+  }
+
   return (
     <>
       {isSuperAdmin && (
@@ -106,7 +124,7 @@ export function OrgWorkspaceClient({
                 : "Viewing as Super Admin • Organization-level workspace"}
             </span>
           </div>
-          <PillButton href="/dashboard" variant="secondary" icon="back">
+          <PillButton href="/dashboard" variant="secondary" icon="back" className="w-full sm:w-auto">
             Back to Super Admin Dashboard
           </PillButton>
         </DoubleBezel>
@@ -147,7 +165,7 @@ export function OrgWorkspaceClient({
         <DoubleBezel
           style={{ animationDelay: "240ms" }}
           className="animate-reveal min-w-0 xl:col-span-8"
-          innerClassName="flex flex-col gap-4 p-5 sm:p-6"
+          innerClassName="flex flex-col gap-4 p-4 sm:p-6"
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-[16px] font-semibold tracking-[-0.01em] text-[#f4f7fb]">
@@ -161,6 +179,7 @@ export function OrgWorkspaceClient({
               <PillButton
                 variant="secondary"
                 icon="plus"
+                className="w-full sm:w-auto"
                 onClick={() => {
                   setError(null);
                   setAddOpen(true);
@@ -171,7 +190,51 @@ export function OrgWorkspaceClient({
             )}
           </div>
 
-          <div className="overflow-x-auto rounded-[14px] bg-[#060c18] ring-1 ring-white/[0.06]">
+          {/* Mobile Stacked Cards */}
+          <div className="flex flex-col gap-3 md:hidden">
+            {activeRecords.map((rec) => (
+              <div
+                key={rec.id}
+                className="flex flex-col gap-2.5 rounded-[14px] bg-[#060c18] p-4 ring-1 ring-white/[0.06]"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-mono text-[12px] font-semibold text-[#f4f7fb]">
+                    {rec.reference_code}
+                  </span>
+                  {renderRecordStatus(rec)}
+                </div>
+
+                <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-[12px]">
+                  <div className="min-w-0">
+                    <p className="text-[9.5px] uppercase tracking-[0.14em] text-[#607089]">
+                      {columns[1]}
+                    </p>
+                    <p className="truncate text-[#f4f7fb]">{rec.customer_name}</p>
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-[9.5px] uppercase tracking-[0.14em] text-[#607089]">
+                      {columns[3]}
+                    </p>
+                    <p className="truncate font-mono text-[#91a0b7]">{rec.owner_or_metric}</p>
+                  </div>
+                  <div className="col-span-2 min-w-0">
+                    <p className="text-[9.5px] uppercase tracking-[0.14em] text-[#607089]">
+                      {columns[2]}
+                    </p>
+                    <p className="truncate text-[#91a0b7]">{rec.item_label}</p>
+                  </div>
+                </div>
+              </div>
+            ))}
+            {activeRecords.length === 0 && (
+              <p className="rounded-[14px] bg-[#060c18] px-4 py-10 text-center text-[12px] text-[#607089] ring-1 ring-white/[0.06]">
+                No operational records yet.
+              </p>
+            )}
+          </div>
+
+          {/* Desktop Table */}
+          <div className="hidden overflow-x-auto rounded-[14px] bg-[#060c18] ring-1 ring-white/[0.06] md:block">
             <table className="w-full min-w-[600px] border-collapse text-left">
               <thead>
                 <tr className="bg-white/[0.03] text-[10px] font-semibold uppercase tracking-[0.14em] text-[#91a0b7]">
@@ -198,20 +261,7 @@ export function OrgWorkspaceClient({
                     <td className="px-4 py-3.5 font-mono text-[12px] text-[#91a0b7]">
                       {rec.owner_or_metric}
                     </td>
-                    <td className="px-4 py-3.5 text-[#91a0b7]">
-                      {isReadOnlyLive ? (
-                        <span className="rounded-full bg-white/[0.04] px-2.5 py-0.5 text-[11.5px] text-[#f4f7fb] ring-1 ring-white/[0.08]">
-                          {rec.status}
-                        </span>
-                      ) : (
-                        <InlineEditPill
-                          value={rec.status}
-                          disabled={isPending}
-                          ariaLabel={`Edit status for ${rec.reference_code}`}
-                          onSave={(next) => handleSaveStatus(rec.id, next)}
-                        />
-                      )}
-                    </td>
+                    <td className="px-4 py-3.5 text-[#91a0b7]">{renderRecordStatus(rec)}</td>
                   </tr>
                 ))}
                 {activeRecords.length === 0 && (
@@ -257,7 +307,7 @@ export function OrgWorkspaceClient({
                           disabled={isPending}
                           onClick={() => handleStepStage(stage, -1)}
                           aria-label={`Decrease ${stage.stage_name}`}
-                          className="cursor-pointer rounded-full bg-white/[0.04] px-1.5 py-0.5 text-[10px] text-[#91a0b7] opacity-100 ring-1 ring-white/[0.06] transition-all duration-300 hover:text-[#f4f7fb] focus-visible:opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
+                          className="min-h-[28px] min-w-[28px] cursor-pointer rounded-full bg-white/[0.04] px-1.5 py-0.5 text-[11px] text-[#91a0b7] opacity-100 ring-1 ring-white/[0.06] transition-all duration-300 hover:text-[#f4f7fb] focus-visible:opacity-100 sm:min-h-0 sm:min-w-0 sm:text-[10px] sm:opacity-0 sm:group-hover:opacity-100"
                         >
                           −
                         </button>
@@ -271,7 +321,7 @@ export function OrgWorkspaceClient({
                           disabled={isPending}
                           onClick={() => handleStepStage(stage, 1)}
                           aria-label={`Increase ${stage.stage_name}`}
-                          className="cursor-pointer rounded-full bg-white/[0.04] px-1.5 py-0.5 text-[10px] text-[#91a0b7] opacity-100 ring-1 ring-white/[0.06] transition-all duration-300 hover:text-[#f4f7fb] focus-visible:opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
+                          className="min-h-[28px] min-w-[28px] cursor-pointer rounded-full bg-white/[0.04] px-1.5 py-0.5 text-[11px] text-[#91a0b7] opacity-100 ring-1 ring-white/[0.06] transition-all duration-300 hover:text-[#f4f7fb] focus-visible:opacity-100 sm:min-h-0 sm:min-w-0 sm:text-[10px] sm:opacity-0 sm:group-hover:opacity-100"
                         >
                           +
                         </button>
@@ -327,7 +377,7 @@ export function OrgWorkspaceClient({
             <input type="hidden" name="organization_id" value={organization.id} />
             <input type="hidden" name="slug" value={organization.slug} />
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <label className="flex flex-col gap-1.5">
                 <span className="text-[11px] font-medium text-[#91a0b7]">{columns[0]}</span>
                 <input
@@ -358,7 +408,7 @@ export function OrgWorkspaceClient({
               />
             </label>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <label className="flex flex-col gap-1.5">
                 <span className="text-[11px] font-medium text-[#91a0b7]">{columns[3]}</span>
                 <input

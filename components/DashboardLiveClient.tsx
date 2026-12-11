@@ -78,11 +78,11 @@ export function DashboardLiveClient({
       </header>
 
       {/* Asymmetrical Bento KPI Row */}
-      <section className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+      <section className="grid grid-cols-1 gap-4 xl:grid-cols-12">
         <KpiCard
           featured
           delayMs={60}
-          className="lg:col-span-5"
+          className="xl:col-span-5"
           label="Total revenue"
           value={formatRevenueCompact(totalRevenueCents)}
           detail={
@@ -92,7 +92,7 @@ export function DashboardLiveClient({
           }
           icon="dollar-sign"
         />
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 lg:col-span-7">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 xl:col-span-7">
           <KpiCard
             delayMs={110}
             label="Total customers"
@@ -139,11 +139,16 @@ export function DashboardLiveClient({
             {sortedByRevenue.map((org, idx) => {
               const pct = Math.max(8, Math.round((org.revenue_cents / maxRevenue) * 90));
               return (
-                <div key={org.id} className="flex items-center gap-3.5">
-                  <span className="w-[130px] shrink-0 truncate text-[12px] font-medium text-[#91a0b7] sm:w-[155px]">
-                    {org.name}
-                  </span>
-                  <div className="h-[9px] flex-1 overflow-hidden rounded-full bg-[#132138] ring-1 ring-white/[0.04]">
+                <div key={org.id} className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3.5">
+                  <div className="flex items-center justify-between gap-2 sm:w-[155px] sm:shrink-0">
+                    <span className="truncate text-[12px] font-medium text-[#91a0b7]">
+                      {org.name}
+                    </span>
+                    <span className="font-mono text-[12px] font-semibold tabular-nums text-[#f4f7fb] sm:hidden">
+                      {formatRevenueCompact(org.revenue_cents)}
+                    </span>
+                  </div>
+                  <div className="h-[9px] w-full overflow-hidden rounded-full bg-[#132138] ring-1 ring-white/[0.04] sm:flex-1">
                     <div
                       className="animate-bar h-[9px] rounded-full"
                       style={{
@@ -153,7 +158,7 @@ export function DashboardLiveClient({
                       }}
                     />
                   </div>
-                  <span className="w-[82px] shrink-0 text-right font-mono text-[12px] font-semibold tabular-nums text-[#f4f7fb]">
+                  <span className="hidden w-[84px] shrink-0 text-right font-mono text-[12px] font-semibold tabular-nums text-[#f4f7fb] sm:block">
                     {formatRevenueCompact(org.revenue_cents)}
                   </span>
                 </div>
@@ -204,12 +209,12 @@ export function DashboardLiveClient({
             <DoubleBezel
               key={org.id}
               style={{ animationDelay: `${340 + idx * 60}ms` }}
-              className="animate-reveal transition-transform duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] hover:-translate-y-0.5"
-              innerClassName="flex flex-col justify-between gap-5 p-5"
+              className="animate-reveal min-w-0 transition-transform duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] hover:-translate-y-0.5"
+              innerClassName="flex min-w-0 flex-col justify-between gap-5 p-5"
             >
               <div className="flex items-start justify-between gap-3">
-                <div className="flex flex-col gap-1">
-                  <div className="flex items-center gap-2">
+                <div className="flex min-w-0 flex-col gap-1">
+                  <div className="flex flex-wrap items-center gap-2">
                     <h3 className="text-[16px] font-semibold tracking-[-0.01em] text-[#f4f7fb]">
                       {org.name}
                     </h3>
@@ -222,7 +227,7 @@ export function DashboardLiveClient({
                   <p className="text-[11px] font-normal text-[#91a0b7]">{org.tagline}</p>
                 </div>
                 <span
-                  className={`rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] ${
+                  className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] ${
                     org.status === "ACTIVE"
                       ? "bg-[#0f2f25] text-[#32d583] ring-1 ring-[#32d583]/25"
                       : "bg-[#132138] text-[#91a0b7] ring-1 ring-white/[0.08]"
@@ -233,15 +238,15 @@ export function DashboardLiveClient({
               </div>
 
               <div className="grid grid-cols-3 gap-2 rounded-[14px] bg-[#060c18] p-3 ring-1 ring-white/[0.05]">
-                <div className="flex flex-col gap-1">
+                <div className="flex min-w-0 flex-col gap-1">
                   <span className="text-[9px] font-medium uppercase tracking-[0.14em] text-[#607089]">
                     Revenue
                   </span>
-                  <span className="font-mono text-[13px] font-semibold tabular-nums text-[#f4f7fb]">
+                  <span className="truncate font-mono text-[13px] font-semibold tabular-nums text-[#f4f7fb]">
                     {formatRevenueCompact(org.revenue_cents)}
                   </span>
                 </div>
-                <div className="flex flex-col gap-1">
+                <div className="flex min-w-0 flex-col gap-1">
                   <span className="text-[9px] font-medium uppercase tracking-[0.14em] text-[#607089]">
                     Customers
                   </span>
@@ -249,7 +254,7 @@ export function DashboardLiveClient({
                     {org.customers_count}
                   </span>
                 </div>
-                <div className="flex flex-col gap-1">
+                <div className="flex min-w-0 flex-col gap-1">
                   <span className="text-[9px] font-medium uppercase tracking-[0.14em] text-[#607089]">
                     Closed
                   </span>
@@ -260,7 +265,7 @@ export function DashboardLiveClient({
               </div>
 
               <div>
-                <PillButton href={`/orgs/${org.slug}`} variant="secondary">
+                <PillButton href={`/orgs/${org.slug}`} variant="secondary" className="w-full sm:w-auto">
                   View Dashboard
                 </PillButton>
               </div>

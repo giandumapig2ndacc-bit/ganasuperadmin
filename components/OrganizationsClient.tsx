@@ -81,6 +81,7 @@ export function OrganizationsClient({
 
         <PillButton
           icon="plus"
+          className="w-full sm:w-auto"
           onClick={() => {
             setError(null);
             setModalOpen(true);
@@ -137,70 +138,74 @@ export function OrganizationsClient({
           <DoubleBezel
             key={org.id}
             style={{ animationDelay: `${200 + idx * 55}ms` }}
-            className="animate-reveal transition-transform duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] hover:-translate-y-0.5"
-            innerClassName="flex flex-wrap items-center gap-5 p-5"
+            className="animate-reveal min-w-0 transition-transform duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] hover:-translate-y-0.5"
+            innerClassName="grid grid-cols-1 gap-4 p-5 md:grid-cols-[auto_minmax(0,1fr)_auto] xl:grid-cols-[auto_250px_minmax(190px,1fr)_auto_auto] md:items-center"
           >
-            <div className="flex size-[46px] shrink-0 items-center justify-center rounded-[14px] bg-[#2e200f] ring-1 ring-[#f5a524]/25">
-              <img src={getOrgRowIcon(org.icon_key)} alt="" width={20} height={20} />
-            </div>
-
-            <div className="flex w-full flex-col gap-1 sm:w-[250px]">
-              <div className="flex items-center gap-2">
-                <p className="text-[15px] font-semibold tracking-[-0.01em] text-[#f4f7fb]">
-                  {org.name}
-                </p>
-                {org.slug === "toyota-dealership" && (
-                  <span
-                    className={`rounded-full px-2 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-[0.12em] ring-1 ${
-                      toyotaLiveConnected
-                        ? "bg-[#0f2f25] text-[#32d583] ring-[#32d583]/30"
-                        : "bg-[#2e200f] text-[#f5a524] ring-[#f5a524]/30"
-                    }`}
-                  >
-                    {toyotaLiveConnected ? "LIVE SYNC" : "OFFLINE"}
-                  </span>
-                )}
+            <div className="flex items-center gap-3.5 md:contents">
+              <div className="flex size-[46px] shrink-0 items-center justify-center rounded-[14px] bg-[#2e200f] ring-1 ring-[#f5a524]/25">
+                <img src={getOrgRowIcon(org.icon_key)} alt="" width={20} height={20} />
               </div>
-              <p className="text-[11.5px] font-normal text-[#91a0b7]">{org.tagline}</p>
+
+              <div className="flex min-w-0 flex-1 flex-col gap-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="text-[15px] font-semibold tracking-[-0.01em] text-[#f4f7fb]">
+                    {org.name}
+                  </p>
+                  {org.slug === "toyota-dealership" && (
+                    <span
+                      className={`rounded-full px-2 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-[0.12em] ring-1 ${
+                        toyotaLiveConnected
+                          ? "bg-[#0f2f25] text-[#32d583] ring-[#32d583]/30"
+                          : "bg-[#2e200f] text-[#f5a524] ring-[#f5a524]/30"
+                      }`}
+                    >
+                      {toyotaLiveConnected ? "LIVE SYNC" : "OFFLINE"}
+                    </span>
+                  )}
+                </div>
+                <p className="text-[11.5px] font-normal text-[#91a0b7]">{org.tagline}</p>
+              </div>
             </div>
 
-            <div className="flex min-w-[190px] flex-1 flex-col gap-1">
+            <div className="flex min-w-0 flex-col gap-1 md:col-start-2 xl:col-start-auto">
               <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-[#607089]">
                 Admin
               </p>
-              <p className="text-[12.5px] font-medium text-[#f4f7fb]">{org.admin_name}</p>
-              <p className="font-mono text-[10.5px] text-[#91a0b7]">{org.admin_email}</p>
+              <p className="truncate text-[12.5px] font-medium text-[#f4f7fb]">{org.admin_name}</p>
+              <p className="truncate font-mono text-[10.5px] text-[#91a0b7]">{org.admin_email}</p>
             </div>
 
-            <button
-              type="button"
-              onClick={() => handleToggleStatus(org)}
-              disabled={isPending}
-              title="Click to toggle organization status"
-              className={`cursor-pointer rounded-full px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] transition-all duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] hover:opacity-85 active:scale-[0.97] ${
-                org.status === "ACTIVE"
-                  ? "bg-[#0f2f25] text-[#32d583] ring-1 ring-[#32d583]/25"
-                  : "bg-[#132138] text-[#91a0b7] ring-1 ring-white/[0.08]"
-              }`}
-            >
-              {org.status}
-            </button>
+            <div className="flex flex-wrap items-center justify-between gap-3 md:col-start-3 md:row-start-1 md:justify-end xl:col-start-auto xl:row-start-auto xl:contents">
+              <button
+                type="button"
+                onClick={() => handleToggleStatus(org)}
+                disabled={isPending}
+                title="Click to toggle organization status"
+                className={`w-fit cursor-pointer rounded-full px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] transition-all duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] hover:opacity-85 active:scale-[0.97] ${
+                  org.status === "ACTIVE"
+                    ? "bg-[#0f2f25] text-[#32d583] ring-1 ring-[#32d583]/25"
+                    : "bg-[#132138] text-[#91a0b7] ring-1 ring-white/[0.08]"
+                }`}
+              >
+                {org.status}
+              </button>
 
-            <div className="flex flex-wrap items-center gap-2">
-              {org.slug === "toyota-dealership" && toyotaAdminUrl && (
-                <a
-                  href={toyotaAdminUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 rounded-full bg-[#2e200f] px-3.5 py-2 text-[11.5px] font-semibold text-[#f5a524] ring-1 ring-[#f5a524]/30 transition-colors hover:bg-[#3b2913]"
-                >
-                  <span>Toyota Admin</span>
-                  <span aria-hidden="true">↗</span>
-                </a>
-              )}
-              <PillButton href={`/orgs/${org.slug}`} variant="secondary">
-                Open Dashboard
-              </PillButton>
+              <div className="flex flex-wrap items-center gap-2">
+                {org.slug === "toyota-dealership" && toyotaAdminUrl && (
+                  <a
+                    href={toyotaAdminUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-[36px] items-center gap-1 rounded-full bg-[#2e200f] px-3.5 py-2 text-[11.5px] font-semibold text-[#f5a524] ring-1 ring-[#f5a524]/30 transition-colors hover:bg-[#3b2913]"
+                  >
+                    <span>Toyota Admin</span>
+                    <span aria-hidden="true">↗</span>
+                  </a>
+                )}
+                <PillButton href={`/orgs/${org.slug}`} variant="secondary">
+                  Open Dashboard
+                </PillButton>
+              </div>
             </div>
           </DoubleBezel>
         ))}
@@ -271,7 +276,7 @@ export function OrganizationsClient({
             </label>
           </div>
 
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <label className="flex flex-col gap-1.5">
               <span className="text-[11px] font-medium text-[#91a0b7]">Revenue (₱)</span>
               <input

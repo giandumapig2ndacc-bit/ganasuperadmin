@@ -37,11 +37,11 @@ export function KpiCard({
     <DoubleBezel
       tone={featured ? "amber" : "default"}
       style={{ animationDelay: `${delayMs}ms` }}
-      className={`animate-reveal transition-transform duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] hover:-translate-y-0.5 ${className}`}
-      innerClassName={`flex flex-col justify-between gap-[14px] ${featured ? "p-[22px]" : "p-[18px]"}`}
+      className={`animate-reveal min-w-0 transition-transform duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] hover:-translate-y-0.5 ${className}`}
+      innerClassName={`flex min-w-0 flex-col justify-between gap-[14px] ${featured ? "p-[20px] sm:p-[22px]" : "p-[16px] sm:p-[18px]"}`}
     >
       <div className="flex items-center justify-between gap-3">
-        <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#91a0b7]">
+        <p className="min-w-0 text-[10px] font-semibold uppercase tracking-[0.16em] text-[#91a0b7]">
           {label}
         </p>
         <div className="flex size-[32px] shrink-0 items-center justify-center rounded-[10px] bg-[#2e200f] ring-1 ring-[#f5a524]/25">
@@ -50,15 +50,15 @@ export function KpiCard({
       </div>
 
       <p
-        className={`font-mono font-semibold tabular-nums tracking-[-0.03em] text-[#f4f7fb] ${
-          featured ? "text-[34px] leading-none sm:text-[38px]" : "text-[26px] leading-tight"
+        className={`break-words font-mono font-semibold tabular-nums tracking-[-0.03em] text-[#f4f7fb] ${
+          featured ? "text-[30px] leading-none sm:text-[34px] xl:text-[38px]" : "text-[22px] leading-tight sm:text-[26px]"
         }`}
       >
         {value}
       </p>
 
       <div className="flex items-center gap-2">
-        <span className="inline-flex items-center rounded-full bg-[#0f2f25] px-2.5 py-0.5 text-[11px] font-medium text-[#32d583] ring-1 ring-[#32d583]/20">
+        <span className="inline-flex max-w-full items-center rounded-full bg-[#0f2f25] px-2.5 py-0.5 text-[11px] font-medium leading-snug text-[#32d583] ring-1 ring-[#32d583]/20">
           {detail}
         </span>
       </div>

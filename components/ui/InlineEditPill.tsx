@@ -43,7 +43,7 @@ export function InlineEditPill({
         onSave(trimmed);
         setEditing(false);
       }}
-      className="flex items-center gap-1.5"
+      className="flex flex-wrap items-center gap-1.5"
     >
       <input
         autoFocus
@@ -53,12 +53,12 @@ export function InlineEditPill({
         onKeyDown={(e) => {
           if (e.key === "Escape") setEditing(false);
         }}
-        className="w-28 rounded-full bg-[#050a14] px-3 py-1 text-[12px] text-[#f4f7fb] ring-1 ring-[#f5a524]/60 focus:outline-none"
+        className="min-w-0 w-28 max-w-full flex-1 rounded-full bg-[#050a14] px-3 py-1.5 text-[12px] text-[#f4f7fb] ring-1 ring-[#f5a524]/60 focus:outline-none sm:flex-none"
       />
       <button
         type="submit"
         disabled={disabled}
-        className="cursor-pointer rounded-full bg-[#f5a524] px-2.5 py-1 text-[10px] font-bold text-[#07101f] disabled:opacity-60"
+        className="min-h-[28px] cursor-pointer rounded-full bg-[#f5a524] px-2.5 py-1 text-[10px] font-bold text-[#07101f] disabled:opacity-60"
       >
         Save
       </button>
@@ -66,7 +66,7 @@ export function InlineEditPill({
         type="button"
         onClick={() => setEditing(false)}
         aria-label="Cancel edit"
-        className="cursor-pointer rounded-full bg-white/[0.05] px-2 py-1 text-[10px] text-[#91a0b7] ring-1 ring-white/[0.08] hover:text-[#f4f7fb]"
+        className="min-h-[28px] cursor-pointer rounded-full bg-white/[0.05] px-2.5 py-1 text-[10px] text-[#91a0b7] ring-1 ring-white/[0.08] hover:text-[#f4f7fb]"
       >
         ✕
       </button>

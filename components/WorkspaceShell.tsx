@@ -31,12 +31,23 @@ export function WorkspaceShell({ profile, organizations, children }: WorkspaceSh
   const [mobileOpen, setMobileOpen] = useState(false);
 
   useEffect(() => {
+    const closeOnPop = () => setMobileOpen(false);
+    window.addEventListener("popstate", closeOnPop);
+    return () => window.removeEventListener("popstate", closeOnPop);
+  }, []);
+
+  useEffect(() => {
     if (!mobileOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") setMobileOpen(false);
     };
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
   }, [mobileOpen]);
 
   const isSuperAdmin = profile.role === "super_admin";
@@ -161,9 +172,9 @@ export function WorkspaceShell({ profile, organizations, children }: WorkspaceSh
           </div>
         </aside>
 
-        {/* Mobile Detached Fluid Island Header */}
-        <header className="sticky top-3 z-40 mx-auto mt-3 flex w-[calc(100%-2rem)] max-w-md items-center justify-between rounded-full bg-[#0a1322]/85 px-3 py-2 ring-1 ring-white/[0.1] backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.1)] lg:hidden">
-          <Link href={brandHref} className="flex items-center gap-2.5 pl-1">
+        {/* Mobile & Tablet Detached Fluid Island Header */}
+        <header className="sticky top-3 z-40 mx-auto mt-3 flex w-[calc(100%-2rem)] max-w-[1280px] items-center justify-between rounded-full bg-[#0a1322]/85 px-3 py-2 ring-1 ring-white/[0.1] backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.1)] sm:w-[calc(100%-4rem)] lg:hidden">
+          <Link href={brandHref} onClick={() => setMobileOpen(false)} className="flex items-center gap-2.5 pl-1">
             <div className="flex size-8 items-center justify-center rounded-full bg-[#f5a524]">
               <span className="text-[13px] font-extrabold text-[#07101f]">SD</span>
             </div>
@@ -194,7 +205,7 @@ export function WorkspaceShell({ profile, organizations, children }: WorkspaceSh
 
         {/* Mobile Full-Screen Modal Overlay with Staggered Mask Reveal */}
         <div
-          className={`fixed inset-0 z-30 flex flex-col justify-between bg-[#050a14]/92 px-6 pb-8 pt-24 backdrop-blur-3xl transition-all duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] lg:hidden ${
+          className={`fixed inset-0 z-30 flex flex-col justify-between gap-6 overflow-y-auto bg-[#050a14]/92 px-6 pb-8 pt-20 backdrop-blur-3xl transition-all duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] lg:hidden ${
             mobileOpen ? "pointer-events-auto opacity-100" : "pointer-events-none opacity-0"
           }`}
           aria-hidden={!mobileOpen}
@@ -250,7 +261,7 @@ export function WorkspaceShell({ profile, organizations, children }: WorkspaceSh
         </div>
 
         {/* Main Workspace Canvas */}
-        <main className="relative z-10 mx-auto flex w-full max-w-[1220px] min-w-0 flex-1 flex-col gap-7 px-4 pb-16 pt-6 sm:px-8 sm:pt-8 lg:px-10 lg:py-9">
+        <main className="relative z-10 mx-auto flex w-full max-w-[1280px] min-w-0 flex-1 flex-col gap-6 overflow-x-clip px-4 pb-16 pt-5 sm:gap-7 sm:px-8 sm:pt-8 lg:px-10 lg:py-9">
           {children}
         </main>
       </div>

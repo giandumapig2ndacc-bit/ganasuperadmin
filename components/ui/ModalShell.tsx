@@ -33,12 +33,15 @@ export function ModalShell({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#050a14]/80 p-4 backdrop-blur-2xl"
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#050a14]/80 p-4 backdrop-blur-2xl"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <DoubleBezel className={`animate-reveal w-full ${maxWidthClass}`} innerClassName="p-6 sm:p-7">
+      <DoubleBezel
+        className={`animate-reveal my-auto w-full ${maxWidthClass}`}
+        innerClassName="max-h-[calc(100dvh-2rem)] overflow-y-auto p-5 sm:p-7"
+      >
         <div className="mb-5 flex items-center justify-between">
           <div>
             <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#f5a524]">

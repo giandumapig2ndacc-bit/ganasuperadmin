@@ -60,6 +60,25 @@ export function ProductsCatalogClient({ products, organizations }: ProductsCatal
     });
   }
 
+  function renderAvailability(item: Product) {
+    if (item.isLive) {
+      return (
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-[#0f2f25] px-2.5 py-0.5 text-[11px] font-medium text-[#32d583] ring-1 ring-[#32d583]/25">
+          <span className="size-1.5 rounded-full bg-[#32d583]" />
+          {item.availability}
+        </span>
+      );
+    }
+    return (
+      <InlineEditPill
+        value={item.availability}
+        disabled={isPending}
+        ariaLabel={`Edit availability for ${item.name}`}
+        onSave={(next) => handleSaveAvailability(item.id, next)}
+      />
+    );
+  }
+
   return (
     <>
       <header className="animate-reveal flex flex-wrap items-end justify-between gap-4">
@@ -77,6 +96,7 @@ export function ProductsCatalogClient({ products, organizations }: ProductsCatal
 
         <PillButton
           icon="plus"
+          className="w-full sm:w-auto"
           onClick={() => {
             setError(null);
             setModalOpen(true);
@@ -87,10 +107,10 @@ export function ProductsCatalogClient({ products, organizations }: ProductsCatal
       </header>
 
       <section
-        className="animate-reveal flex flex-wrap items-center justify-between gap-3"
+        className="animate-reveal flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
         style={{ animationDelay: "70ms" }}
       >
-        <div className="flex h-[44px] w-full items-center gap-2.5 rounded-full bg-[#0a1322] px-4 ring-1 ring-white/[0.08] transition-all duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] focus-within:ring-[#f5a524]/60 sm:w-[370px]">
+        <div className="flex h-[44px] w-full items-center gap-2.5 rounded-full bg-[#0a1322] px-4 ring-1 ring-white/[0.08] transition-all duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] focus-within:ring-[#f5a524]/60 sm:max-w-[370px] sm:flex-1">
           <img src="/icons/search.svg" alt="" width={15} height={15} className="shrink-0" />
           <input
             id="products-search"
@@ -104,14 +124,14 @@ export function ProductsCatalogClient({ products, organizations }: ProductsCatal
           />
         </div>
 
-        <div className="relative flex items-center">
+        <div className="relative flex w-full items-center sm:w-auto">
           <select
             id="products-org-filter"
             name="organization"
             value={orgFilter}
             onChange={(e) => setOrgFilter(e.target.value)}
             aria-label="Filter by organization"
-            className="h-[44px] cursor-pointer appearance-none rounded-full bg-[#0a1322] pl-4 pr-10 text-[12.5px] font-medium text-[#f4f7fb] ring-1 ring-white/[0.08] transition-all duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] hover:ring-white/[0.18] focus:ring-[#f5a524]/60 focus:outline-none"
+            className="h-[44px] w-full cursor-pointer appearance-none rounded-full bg-[#0a1322] pl-4 pr-10 text-[12.5px] font-medium text-[#f4f7fb] ring-1 ring-white/[0.08] transition-all duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] hover:ring-white/[0.18] focus:ring-[#f5a524]/60 focus:outline-none sm:w-auto"
           >
             <option value="ALL">All organizations</option>
             {organizations.map((org) => (
@@ -132,19 +152,54 @@ export function ProductsCatalogClient({ products, organizations }: ProductsCatal
 
       <DoubleBezel
         style={{ animationDelay: "130ms" }}
-        className="animate-reveal"
-        innerClassName="flex flex-col gap-4 p-5 sm:p-6"
+        className="animate-reveal min-w-0"
+        innerClassName="flex flex-col gap-4 p-4 sm:p-6"
       >
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-3">
           <h2 className="text-[16px] font-semibold tracking-[-0.01em] text-[#f4f7fb]">
             Products &amp; services
           </h2>
-          <span className="rounded-full bg-white/[0.04] px-3 py-1 font-mono text-[11px] text-[#91a0b7] ring-1 ring-white/[0.06]">
+          <span className="shrink-0 rounded-full bg-white/[0.04] px-3 py-1 font-mono text-[11px] text-[#91a0b7] ring-1 ring-white/[0.06]">
             {filtered.length} {filtered.length === 1 ? "record" : "records"}
           </span>
         </div>
 
-        <div className="overflow-x-auto rounded-[14px] bg-[#060c18] ring-1 ring-white/[0.06]">
+        {/* Mobile Stacked Cards */}
+        <div className="flex flex-col gap-3 md:hidden">
+          {filtered.map((item) => (
+            <div
+              key={item.id}
+              className="flex flex-col gap-3 rounded-[14px] bg-[#060c18] p-4 ring-1 ring-white/[0.06]"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-[13.5px] font-medium text-[#f4f7fb]">{item.name}</p>
+                  <p className="mt-0.5 text-[11.5px] text-[#91a0b7]">
+                    {item.organizations?.name ?? "—"} • {item.category}
+                  </p>
+                </div>
+                <span className="shrink-0 font-mono text-[13px] font-semibold text-[#f4f7fb]">
+                  {item.unit_price_label}
+                </span>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.05] pt-2.5">
+                {renderAvailability(item)}
+                <span className="font-mono text-[11px] text-[#607089]">
+                  Updated {item.updated_label}
+                </span>
+              </div>
+            </div>
+          ))}
+          {filtered.length === 0 && (
+            <p className="rounded-[14px] bg-[#060c18] px-4 py-10 text-center text-[12px] text-[#607089] ring-1 ring-white/[0.06]">
+              No products or services match your search.
+            </p>
+          )}
+        </div>
+
+        {/* Desktop Table */}
+        <div className="hidden overflow-x-auto rounded-[14px] bg-[#060c18] ring-1 ring-white/[0.06] md:block">
           <table className="w-full min-w-[760px] border-collapse text-left">
             <thead>
               <tr className="bg-white/[0.03] text-[10px] font-semibold uppercase tracking-[0.14em] text-[#91a0b7]">
@@ -170,21 +225,7 @@ export function ProductsCatalogClient({ products, organizations }: ProductsCatal
                   <td className="px-4 py-3.5 font-mono text-[12px] text-[#f4f7fb]">
                     {item.unit_price_label}
                   </td>
-                  <td className="px-4 py-3.5 text-[#91a0b7]">
-                    {item.isLive ? (
-                      <span className="inline-flex items-center gap-1.5 rounded-full bg-[#0f2f25] px-2.5 py-0.5 text-[11px] font-medium text-[#32d583] ring-1 ring-[#32d583]/25">
-                        <span className="size-1.5 rounded-full bg-[#32d583]" />
-                        {item.availability}
-                      </span>
-                    ) : (
-                      <InlineEditPill
-                        value={item.availability}
-                        disabled={isPending}
-                        ariaLabel={`Edit availability for ${item.name}`}
-                        onSave={(next) => handleSaveAvailability(item.id, next)}
-                      />
-                    )}
-                  </td>
+                  <td className="px-4 py-3.5 text-[#91a0b7]">{renderAvailability(item)}</td>
                   <td className="px-4 py-3.5 font-mono text-[11.5px] text-[#607089]">
                     {item.updated_label}
                   </td>
@@ -235,7 +276,7 @@ export function ProductsCatalogClient({ products, organizations }: ProductsCatal
             />
           </label>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <label className="flex flex-col gap-1.5">
               <span className="text-[11px] font-medium text-[#91a0b7]">Category</span>
               <input

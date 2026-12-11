@@ -79,7 +79,7 @@ export default function LoginPage() {
       </div>
 
       {/* Left Editorial Split Brand Story */}
-      <section className="relative z-10 flex w-full shrink-0 flex-col justify-between gap-12 border-b border-white/[0.06] bg-[#08101e]/75 p-8 sm:p-12 lg:w-[54%] lg:border-b-0 lg:border-r lg:p-[72px]">
+      <section className="relative z-10 flex w-full shrink-0 flex-col justify-between gap-7 border-b border-white/[0.06] bg-[#08101e]/75 p-6 sm:gap-10 sm:p-10 lg:w-[54%] lg:gap-12 lg:border-b-0 lg:border-r lg:p-[72px]">
         <div className="animate-reveal flex items-center gap-[14px]">
           <div className="flex size-[44px] shrink-0 items-center justify-center rounded-[12px] bg-[#f5a524] shadow-[inset_0_1px_0_rgba(255,255,255,0.45)]">
             <span className="text-[19px] font-extrabold leading-none text-[#07101f]">SD</span>
@@ -89,14 +89,14 @@ export default function LoginPage() {
           </span>
         </div>
 
-        <div className="animate-reveal flex flex-col gap-6" style={{ animationDelay: "90ms" }}>
+        <div className="animate-reveal flex flex-col gap-4 sm:gap-6" style={{ animationDelay: "90ms" }}>
           <span className="w-fit rounded-full bg-[#2e200f] px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#f5a524] ring-1 ring-[#f5a524]/30">
             Operations command center
           </span>
-          <h1 className="max-w-[540px] text-[36px] font-semibold leading-[1.08] tracking-[-0.03em] text-[#f4f7fb] sm:text-[48px] lg:text-[52px]">
+          <h1 className="max-w-[540px] text-[30px] font-semibold leading-[1.1] tracking-[-0.03em] text-[#f4f7fb] sm:text-[44px] lg:text-[52px]">
             One clear view across every organization.
           </h1>
-          <p className="max-w-[440px] text-[15px] font-normal leading-[1.65] text-[#91a0b7]">
+          <p className="max-w-[440px] text-[14px] font-normal leading-[1.6] text-[#91a0b7] sm:text-[15px] sm:leading-[1.65]">
             Monitor revenue, operations, teams, and deal flow from a secure multi-organization
             workspace.
           </p>
