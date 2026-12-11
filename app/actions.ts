@@ -42,75 +42,24 @@ export async function createOrganizationAction(formData: FormData): Promise<Acti
     closedDealsCount,
   } = parsed.data;
 
-  const { data: org, error } = await supabase
-    .from("organizations")
-    .insert({
-      slug,
-      name,
-      tagline,
-      icon_key: iconKey,
-      accent_color: accentColor,
-      status: "ACTIVE",
-      admin_name: adminName,
-      admin_email: adminEmail,
-      revenue_cents: revenueCents,
-      customers_count: customersCount,
-      closed_deals_count: closedDealsCount,
-      dashboard_title: `${name} Dashboard`,
-      dashboard_subtitle: `${tagline} • Operational & commercial performance`,
-      table_title: "Recent operations",
-      table_columns: ["Reference", "Customer", "Item", "Owner", "Status"],
-      kpis: [
-        { label: "Active orders", value: "12", detail: "Updated just now", icon: "boxes" },
-        { label: "Customers", value: String(customersCount), detail: "Active accounts", icon: "warehouse" },
-        { label: "Closed deals", value: String(closedDealsCount), detail: "This month", icon: "gauge" },
-        { label: "SLA health", value: "99.5%", detail: "All systems normal", icon: "shield-check" },
-      ],
-      summary_panels: [
-        { title: "Operations overview", body: `${name} workspace initialized under ${adminName}.` },
-        {
-          title: "Commercial summary",
-          body: `${customersCount} active customers • ${closedDealsCount} closed deals tracked.`,
-        },
-      ],
-    })
-    .select("id")
-    .single();
-
-  if (error || !org) {
-    if (error?.code === "23505") {
-      return { ok: false, error: "An organization with a similar name already exists." };
-    }
-    return { ok: false, error: error?.message ?? "Failed to create organization." };
-  }
-
-  const { error: stageError } = await supabase.from("pipeline_stages").insert([
-    { organization_id: org.id, stage_name: "Lead", count: 24, color: "#f5a524", sort_order: 1 },
-    { organization_id: org.id, stage_name: "Contacted", count: 16, color: "#f5a524", sort_order: 2 },
-    { organization_id: org.id, stage_name: "Negotiation", count: 9, color: "#f5a524", sort_order: 3 },
-    {
-      organization_id: org.id,
-      stage_name: "Closed Deal",
-      count: closedDealsCount || 4,
-      color: "#32d583",
-      sort_order: 4,
-    },
-  ]);
-
-  if (stageError) {
-    await supabase.from("organizations").delete().eq("id", org.id);
-    return { ok: false, error: "Failed to initialize pipeline stages; changes rolled back." };
-  }
-
-  const { error: logError } = await supabase.from("activity_logs").insert({
-    organization_id: org.id,
-    message: `${name} onboarded by Super Admin`,
-    indicator_color: "#f5a524",
-    time_label: "Just now",
+  const { error } = await supabase.rpc("create_organization_with_defaults", {
+    p_slug: slug,
+    p_name: name,
+    p_tagline: tagline,
+    p_icon_key: iconKey,
+    p_accent_color: accentColor,
+    p_admin_name: adminName,
+    p_admin_email: adminEmail,
+    p_revenue_cents: revenueCents,
+    p_customers_count: customersCount,
+    p_closed_deals_count: closedDealsCount,
   });
 
-  if (logError) {
-    console.error("Failed to write org creation activity log:", logError.message);
+  if (error) {
+    if (error.code === "23505") {
+      return { ok: false, error: "An organization with a similar name already exists." };
+    }
+    return { ok: false, error: error.message };
   }
 
   revalidatePath("/dashboard");
