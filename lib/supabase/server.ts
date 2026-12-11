@@ -1,10 +1,13 @@
 import { createServerClient } from "@supabase/ssr";
+import { io } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import type { Organization, Profile } from "@/lib/types";
 
 export async function createClient() {
+  // Defer past Next.js 16 Partial Prefetching prerender before @supabase/ssr reads Date.now()/crypto.
+  await io();
   const cookieStore = await cookies();
 
   return createServerClient(
