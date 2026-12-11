@@ -10,6 +10,21 @@ interface RevenueOverTimeChartProps {
   scopedOrgName: string | null;
 }
 
+function roundedTopBarPath(x: number, y: number, w: number, h: number, r: number): string {
+  if (h <= 0 || w <= 0) return "";
+  const radius = Math.min(r, w / 2, h);
+  const bottom = y + h;
+  return [
+    `M ${x},${bottom}`,
+    `L ${x},${y + radius}`,
+    `Q ${x},${y} ${x + radius},${y}`,
+    `L ${x + w - radius},${y}`,
+    `Q ${x + w},${y} ${x + w},${y + radius}`,
+    `L ${x + w},${bottom}`,
+    "Z",
+  ].join(" ");
+}
+
 export function RevenueOverTimeChart({ series, scopedOrgName }: RevenueOverTimeChartProps) {
   const [activeIdx, setActiveIdx] = useState<number | null>(null);
 
@@ -38,27 +53,25 @@ export function RevenueOverTimeChart({ series, scopedOrgName }: RevenueOverTimeC
   const padBottom = 30;
   const innerW = width - padLeft - padRight;
   const innerH = height - padTop - padBottom;
+  const baselineY = padTop + innerH;
 
   const maxRev = Math.max(1, ...series.map((p) => p.revenue));
-  const points = series.map((pt, idx) => {
-    const x =
-      series.length === 1
-        ? padLeft + innerW / 2
-        : padLeft + (idx / (series.length - 1)) * innerW;
-    const y = padTop + innerH - (pt.revenue / maxRev) * innerH;
-    return { ...pt, x, y };
+  const slotW = innerW / series.length;
+  const barW = Math.min(38, Math.max(6, slotW * 0.58));
+  const cornerRadius = Math.min(6, barW / 2);
+
+  const bars = series.map((pt, idx) => {
+    const slotX = padLeft + idx * slotW;
+    const barX = slotX + (slotW - barW) / 2;
+    const barH = pt.revenue > 0 ? Math.max(4, (pt.revenue / maxRev) * innerH) : 0;
+    const barY = baselineY - barH;
+    return { ...pt, slotX, barX, barY, barH, centerX: slotX + slotW / 2 };
   });
 
-  const lineCoords = points.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
-  const baselineY = padTop + innerH;
-  const areaPath = `M ${points[0].x.toFixed(1)},${baselineY} L ${points
-    .map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`)
-    .join(" L ")} L ${points[points.length - 1].x.toFixed(1)},${baselineY} Z`;
-
   const gridFractions = [0, 0.25, 0.5, 0.75, 1];
-  const labelStep = Math.max(1, Math.ceil(points.length / 6));
+  const labelStep = Math.max(1, Math.ceil(bars.length / 6));
   const inspected =
-    activeIdx !== null && points[activeIdx] ? points[activeIdx] : points[points.length - 1];
+    activeIdx !== null && bars[activeIdx] ? bars[activeIdx] : bars[bars.length - 1];
 
   return (
     <div className="flex flex-col gap-3">
@@ -67,12 +80,16 @@ export function RevenueOverTimeChart({ series, scopedOrgName }: RevenueOverTimeC
           viewBox={`0 0 ${width} ${height}`}
           className="h-auto max-h-[225px] w-full overflow-visible select-none"
           role="img"
-          aria-label="Monthly revenue line chart"
+          aria-label="Monthly revenue bar chart"
         >
           <defs>
-            <linearGradient id="centralRevFill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#f5a524" stopOpacity="0.28" />
-              <stop offset="100%" stopColor="#f5a524" stopOpacity="0.01" />
+            <linearGradient id="centralBarDefault" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#f5a524" stopOpacity="0.78" />
+              <stop offset="100%" stopColor="#f5a524" stopOpacity="0.24" />
+            </linearGradient>
+            <linearGradient id="centralBarActive" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#f7b140" stopOpacity="1" />
+              <stop offset="100%" stopColor="#f5a524" stopOpacity="0.65" />
             </linearGradient>
           </defs>
 
@@ -86,8 +103,8 @@ export function RevenueOverTimeChart({ series, scopedOrgName }: RevenueOverTimeC
                   y1={y}
                   x2={width - padRight}
                   y2={y}
-                  stroke="rgba(255,255,255,0.07)"
-                  strokeDasharray="3 4"
+                  stroke={frac === 0 ? "rgba(255,255,255,0.14)" : "rgba(255,255,255,0.07)"}
+                  strokeDasharray={frac === 0 ? undefined : "3 4"}
                 />
                 <text
                   x={padLeft - 10}
@@ -103,48 +120,51 @@ export function RevenueOverTimeChart({ series, scopedOrgName }: RevenueOverTimeC
             );
           })}
 
-          {points.length > 1 && (
-            <>
-              <path d={areaPath} fill="url(#centralRevFill)" />
-              <polyline
-                fill="none"
-                stroke="#f5a524"
-                strokeWidth="2.4"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                points={lineCoords}
-              />
-            </>
-          )}
-
-          {points.map((pt, idx) => {
-            const isSelected = inspected.month === pt.month;
+          {bars.map((bar, idx) => {
+            const isSelected = inspected.month === bar.month;
             const showXLabel =
-              idx === 0 || idx === points.length - 1 || idx % labelStep === 0;
+              idx === 0 || idx === bars.length - 1 || idx % labelStep === 0;
             return (
-              <g key={pt.month}>
+              <g key={bar.month}>
+                {isSelected && (
+                  <rect
+                    x={bar.slotX + 2}
+                    y={padTop}
+                    width={Math.max(4, slotW - 4)}
+                    height={innerH}
+                    rx={6}
+                    fill="rgba(245,165,36,0.06)"
+                  />
+                )}
+                {bar.barH > 0 && (
+                  <path
+                    d={roundedTopBarPath(bar.barX, bar.barY, barW, bar.barH, cornerRadius)}
+                    fill={isSelected ? "url(#centralBarActive)" : "url(#centralBarDefault)"}
+                    className="transition-opacity duration-200"
+                  />
+                )}
                 {showXLabel && (
                   <text
-                    x={pt.x}
+                    x={bar.centerX}
                     y={height - 6}
                     textAnchor="middle"
                     fill={isSelected ? "#f4f7fb" : "#607089"}
                     fontSize="10.5"
                     fontFamily="var(--font-geist-mono), monospace"
                   >
-                    {pt.label}
+                    {bar.label}
                   </text>
                 )}
-                <circle
-                  cx={pt.x}
-                  cy={pt.y}
-                  r={isSelected ? 5.5 : 3.5}
-                  fill={isSelected ? "#f5a524" : "#32d583"}
-                  stroke="#060c18"
-                  strokeWidth="2"
-                  className="cursor-pointer transition-all duration-200 focus:outline-none"
+                <rect
+                  x={bar.slotX}
+                  y={padTop}
+                  width={slotW}
+                  height={innerH}
+                  fill="transparent"
+                  className="cursor-pointer focus:outline-none"
+                  role="button"
                   tabIndex={0}
-                  aria-label={`${pt.label}: ${formatPhp(pt.revenue)}, ${pt.deals} deals`}
+                  aria-label={`${bar.label}: ${formatPhp(bar.revenue)}, ${bar.deals} deals`}
                   onMouseEnter={() => setActiveIdx(idx)}
                   onFocus={() => setActiveIdx(idx)}
                   onClick={() => setActiveIdx(idx)}
@@ -156,7 +176,7 @@ export function RevenueOverTimeChart({ series, scopedOrgName }: RevenueOverTimeC
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[11.5px] text-[#91a0b7]">
-        <span>Hover or tap a point to inspect monthly revenue</span>
+        <span>Hover or tap a bar to inspect monthly revenue</span>
         <span className="font-mono text-[#f4f7fb]">
           {inspected.label} • <span className="text-[#f5a524]">{formatPhp(inspected.revenue)}</span>{" "}
           ({inspected.deals} {inspected.deals === 1 ? "deal" : "deals"})
