@@ -1,0 +1,50 @@
+import { notFound, redirect } from "next/navigation";
+import { OrgWorkspaceClient } from "@/components/OrgWorkspaceClient";
+import { requireWorkspaceContext } from "@/lib/supabase/server";
+import type { OrgRecord, PipelineStage } from "@/lib/types";
+
+export default async function OrganizationWorkspacePage({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}) {
+  const { slug } = await params;
+  const { supabase, profile, organizations } = await requireWorkspaceContext();
+
+  const organization = organizations.find((o) => o.slug === slug);
+  if (!organization) {
+    if (profile.role !== "super_admin") {
+      const ownOrg = organizations.find((o) => o.id === profile.organization_id);
+      if (ownOrg) redirect(`/orgs/${ownOrg.slug}`);
+    }
+    notFound();
+  }
+
+  if (profile.role !== "super_admin" && profile.organization_id !== organization.id) {
+    const ownOrg = organizations.find((o) => o.id === profile.organization_id);
+    redirect(ownOrg ? `/orgs/${ownOrg.slug}` : "/login");
+  }
+
+  const [{ data: recordsData }, { data: stagesData }] = await Promise.all([
+    supabase
+      .from("org_records")
+      .select("*")
+      .eq("organization_id", organization.id)
+      .order("sort_order", { ascending: true })
+      .order("created_at", { ascending: false }),
+    supabase
+      .from("pipeline_stages")
+      .select("*")
+      .eq("organization_id", organization.id)
+      .order("sort_order", { ascending: true }),
+  ]);
+
+  return (
+    <OrgWorkspaceClient
+      organization={organization}
+      records={(recordsData ?? []) as OrgRecord[]}
+      stages={(stagesData ?? []) as PipelineStage[]}
+      isSuperAdmin={profile.role === "super_admin"}
+    />
+  );
+}

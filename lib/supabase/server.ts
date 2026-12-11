@@ -1,0 +1,62 @@
+import { createServerClient } from "@supabase/ssr";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import type { Organization, Profile } from "@/lib/types";
+
+export async function createClient() {
+  const cookieStore = await cookies();
+
+  return createServerClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
+    {
+      cookies: {
+        getAll() {
+          return cookieStore.getAll();
+        },
+        setAll(cookiesToSet) {
+          try {
+            cookiesToSet.forEach(({ name, value, options }) =>
+              cookieStore.set(name, value, options)
+            );
+          } catch {
+            // Safe to ignore when called from a Server Component; proxy.ts handles token refresh.
+          }
+        },
+      },
+    }
+  );
+}
+
+export async function requireWorkspaceContext() {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    redirect("/login");
+  }
+
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("id, email, full_name, role, organization_id")
+    .eq("id", user.id)
+    .single<Profile>();
+
+  if (!profile) {
+    redirect("/login");
+  }
+
+  const { data: orgs } = await supabase
+    .from("organizations")
+    .select("*")
+    .order("created_at", { ascending: true });
+
+  return {
+    supabase,
+    user,
+    profile,
+    organizations: (orgs ?? []) as Organization[],
+  };
+}
