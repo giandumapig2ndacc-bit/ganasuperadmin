@@ -1,12 +1,10 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
-import { createProductAction, updateProductAvailabilityAction } from "@/app/actions";
+import { updateProductAvailabilityAction } from "@/app/actions";
 import { DoubleBezel } from "@/components/ui/DoubleBezel";
 import { InlineEditPill } from "@/components/ui/InlineEditPill";
 import { useToyotaLive } from "@/components/ui/LiveSyncBadge";
-import { ModalShell } from "@/components/ui/ModalShell";
-import { PillButton } from "@/components/ui/PillButton";
 import { useToast } from "@/components/ui/ToastProvider";
 import { useWorkspaceRealtime } from "@/components/ui/useWorkspaceRealtime";
 import type { ToyotaLiveResult } from "@/lib/toyota-metrics";
@@ -25,8 +23,6 @@ export function ProductsCatalogClient({
 }: ProductsCatalogClientProps) {
   const [search, setSearch] = useState("");
   const [orgFilter, setOrgFilter] = useState("ALL");
-  const [modalOpen, setModalOpen] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   const { pushToast } = useToast();
   const { live } = useToyotaLive(initialToyotaLive, true);
@@ -54,19 +50,6 @@ export function ProductsCatalogClient({
       );
     });
   }, [mergedProducts, search, orgFilter]);
-
-  function handleCreate(formData: FormData) {
-    setError(null);
-    startTransition(async () => {
-      const res = await createProductAction(formData);
-      if (!res.ok) {
-        setError(res.error ?? "Failed to create product.");
-        return;
-      }
-      setModalOpen(false);
-      pushToast("Product added to catalog");
-    });
-  }
 
   function handleSaveAvailability(productId: string, nextValue: string) {
     startTransition(async () => {
@@ -100,29 +83,16 @@ export function ProductsCatalogClient({
 
   return (
     <>
-      <header className="animate-reveal flex flex-wrap items-end justify-between gap-4">
-        <div className="flex flex-col gap-2">
-          <span className="w-fit rounded-full bg-[#2e200f] px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#f5a524] ring-1 ring-[#f5a524]/25">
-            Cross-org catalog
-          </span>
-          <h1 className="text-[28px] font-semibold tracking-[-0.03em] text-[#f4f7fb] sm:text-[34px]">
-            Consolidated Products
-          </h1>
-          <p className="text-[14px] font-normal text-[#91a0b7]">
-            Cross-organization catalog of products and services
-          </p>
-        </div>
-
-        <PillButton
-          icon="plus"
-          className="w-full sm:w-auto"
-          onClick={() => {
-            setError(null);
-            setModalOpen(true);
-          }}
-        >
-          Add Product
-        </PillButton>
+      <header className="animate-reveal flex flex-col gap-2">
+        <span className="w-fit rounded-full bg-[#2e200f] px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#f5a524] ring-1 ring-[#f5a524]/25">
+          Cross-org catalog
+        </span>
+        <h1 className="text-[28px] font-semibold tracking-[-0.03em] text-[#f4f7fb] sm:text-[34px]">
+          Consolidated Products
+        </h1>
+        <p className="text-[14px] font-normal text-[#91a0b7]">
+          Cross-organization catalog of products and services
+        </p>
       </header>
 
       <section
@@ -261,91 +231,6 @@ export function ProductsCatalogClient({
           </table>
         </div>
       </DoubleBezel>
-
-      <ModalShell
-        open={modalOpen}
-        onClose={() => setModalOpen(false)}
-        eyebrow="Catalog Item"
-        title="Add Product / Service"
-      >
-        <form action={handleCreate} className="flex flex-col gap-3.5">
-          <label className="flex flex-col gap-1.5">
-            <span className="text-[11px] font-medium text-[#91a0b7]">Organization</span>
-            <select
-              name="organization_id"
-              required
-              defaultValue={organizations[0]?.id}
-              className="h-[42px] rounded-[12px] bg-[#050a14] px-3 text-[13px] text-[#f4f7fb] ring-1 ring-white/[0.08] focus:ring-[#f5a524]/60 focus:outline-none"
-            >
-              {organizations.map((org) => (
-                <option key={org.id} value={org.id}>
-                  {org.name}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label className="flex flex-col gap-1.5">
-            <span className="text-[11px] font-medium text-[#91a0b7]">Product or service name</span>
-            <input
-              name="name"
-              required
-              placeholder="Toyota Corolla Cross"
-              className="h-[42px] rounded-[12px] bg-[#050a14] px-3 text-[13px] text-[#f4f7fb] ring-1 ring-white/[0.08] focus:ring-[#f5a524]/60 focus:outline-none"
-            />
-          </label>
-
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <label className="flex flex-col gap-1.5">
-              <span className="text-[11px] font-medium text-[#91a0b7]">Category</span>
-              <input
-                name="category"
-                required
-                placeholder="Vehicle"
-                className="h-[42px] rounded-[12px] bg-[#050a14] px-3 text-[13px] text-[#f4f7fb] ring-1 ring-white/[0.08] focus:ring-[#f5a524]/60 focus:outline-none"
-              />
-            </label>
-            <label className="flex flex-col gap-1.5">
-              <span className="text-[11px] font-medium text-[#91a0b7]">Unit price</span>
-              <input
-                name="unit_price_label"
-                required
-                placeholder="₱1,250,000"
-                className="h-[42px] rounded-[12px] bg-[#050a14] px-3 font-mono text-[13px] text-[#f4f7fb] ring-1 ring-white/[0.08] focus:ring-[#f5a524]/60 focus:outline-none"
-              />
-            </label>
-          </div>
-
-          <label className="flex flex-col gap-1.5">
-            <span className="text-[11px] font-medium text-[#91a0b7]">Availability</span>
-            <input
-              name="availability"
-              required
-              placeholder="In stock"
-              className="h-[42px] rounded-[12px] bg-[#050a14] px-3 text-[13px] text-[#f4f7fb] ring-1 ring-white/[0.08] focus:ring-[#f5a524]/60 focus:outline-none"
-            />
-          </label>
-
-          {error && (
-            <p className="rounded-[12px] bg-red-500/10 px-3 py-2 text-[12px] text-red-300 ring-1 ring-red-500/30">
-              {error}
-            </p>
-          )}
-
-          <div className="mt-3 flex items-center justify-end gap-2.5">
-            <button
-              type="button"
-              onClick={() => setModalOpen(false)}
-              className="cursor-pointer rounded-full bg-white/[0.05] px-4 py-2 text-[12px] font-semibold text-[#f4f7fb] ring-1 ring-white/[0.08]"
-            >
-              Cancel
-            </button>
-            <PillButton type="submit" disabled={isPending} icon="plus">
-              {isPending ? "Saving..." : "Save Product"}
-            </PillButton>
-          </div>
-        </form>
-      </ModalShell>
     </>
   );
 }

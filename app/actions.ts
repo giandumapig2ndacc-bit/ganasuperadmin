@@ -97,38 +97,6 @@ export async function toggleOrganizationStatusAction(
   return { ok: true };
 }
 
-export async function createProductAction(formData: FormData): Promise<ActionResult> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return { ok: false, error: "Authentication required." };
-
-  const organizationId = String(formData.get("organization_id") ?? "").trim();
-  const name = String(formData.get("name") ?? "").trim();
-  const category = String(formData.get("category") ?? "").trim();
-  const unitPriceLabel = String(formData.get("unit_price_label") ?? "").trim();
-  const availability = String(formData.get("availability") ?? "").trim();
-
-  if (!organizationId || !name || !category || !unitPriceLabel || !availability) {
-    return { ok: false, error: "All product fields are required." };
-  }
-
-  const today = new Date().toLocaleDateString("en-US", { month: "short", day: "numeric" });
-  const { error } = await supabase.from("products").insert({
-    organization_id: organizationId,
-    name,
-    category,
-    unit_price_label: unitPriceLabel,
-    availability,
-    updated_label: today,
-  });
-
-  if (error) return { ok: false, error: error.message };
-  revalidatePath("/products");
-  return { ok: true };
-}
-
 export async function updateProductAvailabilityAction(
   productId: string,
   availability: string
