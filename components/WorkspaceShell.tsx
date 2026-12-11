@@ -102,7 +102,7 @@ export function WorkspaceShell({ profile, organizations, children }: WorkspaceSh
         {/* Fixed non-scrolling ambient radial mesh & subtle film grain */}
         <div
           aria-hidden="true"
-          className="pointer-events-none fixed inset-0 overflow-hidden"
+          className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
           style={{
             background:
               "radial-gradient(circle at 8% 8%, rgba(245,165,36,0.065), transparent 38%), radial-gradient(circle at 92% 92%, rgba(96,165,250,0.055), transparent 40%)",
@@ -260,8 +260,8 @@ export function WorkspaceShell({ profile, organizations, children }: WorkspaceSh
           </div>
         </div>
 
-        {/* Main Workspace Canvas */}
-        <main className="relative z-10 mx-auto flex w-full max-w-[1280px] min-w-0 flex-1 flex-col gap-6 overflow-x-clip px-4 pb-16 pt-5 sm:gap-7 sm:px-8 sm:pt-8 lg:px-10 lg:py-9">
+        {/* Main Workspace Canvas (no z-index stacking context so fixed z-50 modals layer above the sticky z-40 header) */}
+        <main className="relative mx-auto flex w-full max-w-[1280px] min-w-0 flex-1 flex-col gap-6 overflow-x-clip px-4 pb-16 pt-5 sm:gap-7 sm:px-8 sm:pt-8 lg:px-10 lg:py-9">
           {children}
         </main>
       </div>
