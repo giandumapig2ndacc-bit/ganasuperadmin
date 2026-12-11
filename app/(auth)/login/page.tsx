@@ -2,6 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { DoubleBezel } from "@/components/ui/DoubleBezel";
+import { PillButton } from "@/components/ui/PillButton";
 import { createClient } from "@/lib/supabase/client";
 
 const DEMO_ACCOUNTS = [
@@ -54,52 +56,76 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen w-full flex-col bg-[#07101f] lg:flex-row">
-      {/* Left Brand Story Panel */}
-      <section className="flex w-full shrink-0 flex-col justify-between gap-12 bg-[#0a1425] p-8 sm:p-12 lg:w-[620px] lg:p-[72px]">
-        <div className="flex items-center gap-[14px]">
-          <div className="flex size-[44px] shrink-0 items-center justify-center rounded-[10px] bg-[#f5a524]">
+    <div className="relative flex min-h-[100dvh] w-full flex-col overflow-hidden bg-[#050a14] lg:flex-row">
+      {/* Fixed Ambient Radial Glow + Subtle Grain */}
+      <div aria-hidden="true" className="pointer-events-none fixed inset-0">
+        <div className="absolute -left-24 top-1/4 size-[540px] rounded-full bg-[#f5a524]/[0.07] blur-[140px]" />
+        <div className="absolute -bottom-24 right-1/4 size-[480px] rounded-full bg-[#60a5fa]/[0.06] blur-[140px]" />
+        <div className="bg-grain-fixed absolute inset-0 opacity-[0.025]" />
+      </div>
+
+      {/* Left Editorial Split Brand Story */}
+      <section className="relative z-10 flex w-full shrink-0 flex-col justify-between gap-12 border-b border-white/[0.06] bg-[#08101e]/75 p-8 sm:p-12 lg:w-[54%] lg:border-b-0 lg:border-r lg:p-[72px]">
+        <div className="animate-reveal flex items-center gap-[14px]">
+          <div className="flex size-[44px] shrink-0 items-center justify-center rounded-[12px] bg-[#f5a524] shadow-[inset_0_1px_0_rgba(255,255,255,0.45)]">
             <span className="text-[19px] font-extrabold leading-none text-[#07101f]">SD</span>
           </div>
-          <span className="text-[20px] font-normal text-[#f4f7fb]">System Design</span>
+          <span className="text-[20px] font-semibold tracking-[-0.02em] text-[#f4f7fb]">
+            System Design
+          </span>
         </div>
 
-        <div className="flex flex-col gap-[20px]">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-[#f5a524]">
+        <div className="animate-reveal flex flex-col gap-6" style={{ animationDelay: "90ms" }}>
+          <span className="w-fit rounded-full bg-[#2e200f] px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#f5a524] ring-1 ring-[#f5a524]/30">
             Operations command center
-          </p>
-          <h1 className="text-[34px] font-normal leading-[1.12] text-[#f4f7fb] sm:text-[44px]">
+          </span>
+          <h1 className="max-w-[540px] text-[36px] font-semibold leading-[1.08] tracking-[-0.03em] text-[#f4f7fb] sm:text-[48px] lg:text-[52px]">
             One clear view across every organization.
           </h1>
-          <p className="max-w-[430px] text-[15px] font-normal leading-[1.6] text-[#91a0b7]">
+          <p className="max-w-[440px] text-[15px] font-normal leading-[1.65] text-[#91a0b7]">
             Monitor revenue, operations, teams, and deal flow from a secure multi-organization
             workspace.
           </p>
         </div>
 
-        <p className="text-[11px] font-normal text-[#607089]">
-          Enterprise access • Encrypted session
-        </p>
+        <div className="animate-reveal flex items-center gap-3" style={{ animationDelay: "160ms" }}>
+          <span className="size-2 rounded-full bg-[#32d583]" />
+          <p className="font-mono text-[11px] text-[#607089]">
+            Enterprise access • Encrypted session
+          </p>
+        </div>
       </section>
 
-      {/* Right Sign-In Area */}
-      <section className="flex flex-1 flex-col items-center justify-center px-4 py-12">
-        <div className="w-full max-w-[430px] rounded-[18px] border border-[#253650] bg-[#0e1a2d] p-[28px] sm:p-[36px]">
-          <div className="mb-[22px] flex flex-col gap-[8px]">
-            <h2 className="text-[28px] font-normal leading-tight text-[#f4f7fb]">Welcome back</h2>
+      {/* Right Machined Double-Bezel Sign-In Stage */}
+      <section className="relative z-10 flex flex-1 flex-col items-center justify-center px-4 py-12 sm:px-8">
+        <DoubleBezel
+          className="animate-reveal w-full max-w-[440px]"
+          style={{ animationDelay: "120ms" }}
+          innerClassName="p-7 sm:p-9"
+        >
+          <div className="mb-7 flex flex-col gap-2">
+            <span className="w-fit rounded-full bg-white/[0.04] px-2.5 py-0.5 text-[10px] font-medium uppercase tracking-[0.18em] text-[#91a0b7] ring-1 ring-white/[0.08]">
+              Workspace auth
+            </span>
+            <h2 className="text-[28px] font-semibold tracking-[-0.02em] text-[#f4f7fb]">
+              Welcome back
+            </h2>
             <p className="text-[13px] font-normal text-[#91a0b7]">
               Sign in to your Super Admin workspace
             </p>
           </div>
 
-          <form onSubmit={handleSubmit} className="flex flex-col gap-[22px]">
-            <div className="flex flex-col gap-[16px]">
-              <label className="flex flex-col gap-[7px]">
-                <span className="text-[11px] font-normal text-[#91a0b7]">Email address</span>
-                <div className="flex h-[46px] items-center gap-[10px] rounded-[10px] border border-[#253650] bg-[#07101f] px-[14px] focus-within:border-[#f5a524]">
+          <form onSubmit={handleSubmit} className="flex flex-col gap-6">
+            <div className="flex flex-col gap-4">
+              <label htmlFor="login-email" className="flex flex-col gap-2">
+                <span className="text-[11px] font-medium text-[#91a0b7]">Email address</span>
+                <div className="flex h-[46px] items-center gap-2.5 rounded-[12px] bg-[#050a14] px-3.5 ring-1 ring-white/[0.08] transition-all duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] focus-within:ring-[#f5a524]/60">
                   <img src="/icons/mail.svg" alt="" width={15} height={15} className="shrink-0" />
                   <input
+                    id="login-email"
+                    name="email"
                     type="email"
+                    autoComplete="email"
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
@@ -109,12 +135,15 @@ export default function LoginPage() {
                 </div>
               </label>
 
-              <label className="flex flex-col gap-[7px]">
-                <span className="text-[11px] font-normal text-[#91a0b7]">Password</span>
-                <div className="flex h-[46px] items-center gap-[10px] rounded-[10px] border border-[#253650] bg-[#07101f] px-[14px] focus-within:border-[#f5a524]">
+              <label htmlFor="login-password" className="flex flex-col gap-2">
+                <span className="text-[11px] font-medium text-[#91a0b7]">Password</span>
+                <div className="flex h-[46px] items-center gap-2.5 rounded-[12px] bg-[#050a14] px-3.5 ring-1 ring-white/[0.08] transition-all duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] focus-within:ring-[#f5a524]/60">
                   <img src="/icons/lock.svg" alt="" width={15} height={15} className="shrink-0" />
                   <input
+                    id="login-password"
+                    name="password"
                     type="password"
+                    autoComplete="current-password"
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
@@ -126,39 +155,45 @@ export default function LoginPage() {
             </div>
 
             {error && (
-              <p className="rounded-[8px] border border-red-500/30 bg-red-500/10 px-3 py-2 text-[12px] text-red-300">
+              <p className="rounded-[12px] bg-red-500/10 px-3.5 py-2.5 text-[12px] text-red-300 ring-1 ring-red-500/30">
                 {error}
               </p>
             )}
 
             <div>
-              <button
-                type="submit"
-                disabled={loading}
-                className="cursor-pointer rounded-[10px] border border-[#f5a524] bg-[#f5a524] px-[16px] py-[10px] text-[12px] font-bold text-[#07101f] transition-opacity hover:opacity-90 disabled:opacity-60"
-              >
+              <PillButton type="submit" disabled={loading}>
                 {loading ? "Signing In..." : "Sign In"}
-              </button>
+              </PillButton>
             </div>
           </form>
-        </div>
+        </DoubleBezel>
 
-        {/* Subtle Demo Role Switcher for Testing Super Admin & Org Admins */}
-        <div className="mt-5 flex w-full max-w-[430px] flex-wrap items-center justify-center gap-2">
-          {DEMO_ACCOUNTS.map((acc) => (
-            <button
-              key={acc.email}
-              type="button"
-              onClick={() => {
-                setEmail(acc.email);
-                setPassword("SuperAdmin123!");
-                setError(null);
-              }}
-              className="cursor-pointer rounded-[8px] border border-[#253650] bg-[#0a1425] px-2.5 py-1 text-[11px] text-[#91a0b7] transition-colors hover:border-[#f5a524] hover:text-[#f4f7fb]"
-            >
-              {acc.label}
-            </button>
-          ))}
+        {/* Demo Role Switcher */}
+        <div
+          className="animate-reveal mt-5 flex w-full max-w-[440px] flex-wrap items-center justify-center gap-2"
+          style={{ animationDelay: "200ms" }}
+        >
+          {DEMO_ACCOUNTS.map((acc) => {
+            const selected = email === acc.email;
+            return (
+              <button
+                key={acc.email}
+                type="button"
+                onClick={() => {
+                  setEmail(acc.email);
+                  setPassword("SuperAdmin123!");
+                  setError(null);
+                }}
+                className={`cursor-pointer rounded-full px-3 py-1.5 text-[11px] font-medium transition-all duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] active:scale-[0.97] ${
+                  selected
+                    ? "bg-[#2e200f] text-[#f5a524] ring-1 ring-[#f5a524]/40"
+                    : "bg-white/[0.03] text-[#91a0b7] ring-1 ring-white/[0.07] hover:bg-white/[0.07] hover:text-[#f4f7fb]"
+                }`}
+              >
+                {acc.label}
+              </button>
+            );
+          })}
         </div>
       </section>
     </div>

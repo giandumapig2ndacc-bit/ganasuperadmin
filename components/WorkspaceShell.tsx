@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { signOutAction } from "@/app/actions";
+import { ToastProvider } from "@/components/ui/ToastProvider";
 import type { IconKey, Organization, Profile } from "@/lib/types";
 
 interface WorkspaceShellProps {
@@ -28,6 +29,15 @@ function getOrgNavIcon(iconKey: IconKey, active: boolean): string {
 export function WorkspaceShell({ profile, organizations, children }: WorkspaceShellProps) {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMobileOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [mobileOpen]);
 
   const isSuperAdmin = profile.role === "super_admin";
   const visibleOrgs = isSuperAdmin
@@ -69,110 +79,179 @@ export function WorkspaceShell({ profile, organizations, children }: WorkspaceSh
     }),
   ];
 
-  const sidebarContent = (
-    <div className="flex h-full w-[252px] flex-col gap-[28px] border-r border-[#253650] bg-[#0a1425] px-[20px] pb-[24px] pt-[28px]">
-      <div className="flex items-center justify-between">
-        <Link
-          href={isSuperAdmin ? "/dashboard" : visibleOrgs[0] ? `/orgs/${visibleOrgs[0].slug}` : "/login"}
-          className="flex items-center gap-[12px]"
-          onClick={() => setMobileOpen(false)}
-        >
-          <div className="flex size-[38px] shrink-0 items-center justify-center rounded-[10px] bg-[#f5a524]">
-            <span className="text-[17px] font-extrabold leading-none text-[#07101f]">SD</span>
-          </div>
-          <div className="flex flex-col gap-[2px]">
-            <span className="text-[16px] font-normal leading-none text-[#f4f7fb]">System Design</span>
-            <span className="text-[10px] font-normal uppercase leading-none text-[#f5a524]">
-              Admin command
-            </span>
-          </div>
-        </Link>
-        <button
-          type="button"
-          onClick={() => setMobileOpen(false)}
-          className="rounded-md p-1 text-[#91a0b7] hover:text-[#f4f7fb] lg:hidden"
-          aria-label="Close navigation"
-        >
-          ✕
-        </button>
-      </div>
-
-      <nav className="flex flex-col gap-[6px]" aria-label="Primary navigation">
-        {navItems.map((item) => (
-          <Link
-            key={item.href}
-            href={item.href}
-            onClick={() => setMobileOpen(false)}
-            className={`flex h-[44px] w-full items-center gap-[12px] rounded-[10px] px-[12px] text-[13px] transition-colors ${
-              item.active
-                ? "border-l-[3px] border-[#f5a524] bg-[#3b2a14] font-bold text-[#f4f7fb]"
-                : "bg-[#0a1425] font-medium text-[#91a0b7] hover:bg-[#0e1a2d] hover:text-[#f4f7fb]"
-            }`}
-          >
-            <img src={item.icon} alt="" width={17} height={17} className="shrink-0" />
-            <span className="truncate">{item.label}</span>
-          </Link>
-        ))}
-      </nav>
-
-      <div className="flex flex-col gap-[5px] rounded-[10px] bg-[#0e1a2d] p-[14px]">
-        <p className="text-[10px] font-normal uppercase leading-none text-[#f5a524]">
-          {isSuperAdmin ? "Super admin" : "Org admin"}
-        </p>
-        <p className="truncate text-[13px] font-normal text-[#f4f7fb]">{profile.full_name}</p>
-        <p className="truncate text-[11px] font-normal text-[#91a0b7]">{profile.email}</p>
-        <form action={signOutAction} className="pt-1">
-          <button
-            type="submit"
-            className="cursor-pointer text-[11px] font-medium text-[#607089] transition-colors hover:text-[#f5a524]"
-          >
-            Sign out →
-          </button>
-        </form>
-      </div>
-    </div>
-  );
+  const brandHref = isSuperAdmin
+    ? "/dashboard"
+    : visibleOrgs[0]
+    ? `/orgs/${visibleOrgs[0].slug}`
+    : "/login";
 
   return (
-    <div className="flex min-h-screen w-full bg-[#07101f]">
-      {/* Desktop sidebar */}
-      <aside className="hidden shrink-0 lg:block">{sidebarContent}</aside>
-
-      {/* Mobile drawer */}
-      {mobileOpen && (
-        <div className="fixed inset-0 z-50 flex lg:hidden">
-          <div
-            className="fixed inset-0 bg-black/60"
-            onClick={() => setMobileOpen(false)}
-            aria-hidden="true"
-          />
-          <aside className="relative z-10 h-full">{sidebarContent}</aside>
+    <ToastProvider>
+      <div className="relative flex min-h-[100dvh] w-full flex-col bg-[#050a14] lg:flex-row">
+        {/* Fixed non-scrolling ambient radial mesh & subtle film grain */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 overflow-hidden"
+        >
+          <div className="absolute -left-32 -top-32 size-[520px] rounded-full bg-[#f5a524]/[0.055] blur-[120px]" />
+          <div className="absolute -bottom-40 right-0 size-[560px] rounded-full bg-[#60a5fa]/[0.05] blur-[140px]" />
+          <div className="bg-grain-fixed absolute inset-0 opacity-[0.025]" />
         </div>
-      )}
 
-      {/* Main area */}
-      <div className="flex min-w-0 flex-1 flex-col">
-        {/* Mobile header bar */}
-        <header className="flex items-center justify-between border-b border-[#253650] bg-[#0a1425] px-4 py-3 lg:hidden">
-          <div className="flex items-center gap-3">
-            <div className="flex size-8 items-center justify-center rounded-[8px] bg-[#f5a524]">
-              <span className="text-[14px] font-extrabold text-[#07101f]">SD</span>
+        {/* Desktop Detached Double-Bezel Sidebar Rail */}
+        <aside className="relative z-10 hidden shrink-0 lg:block lg:py-4 lg:pl-4">
+          <div className="sticky top-4 flex h-[calc(100dvh-2rem)] w-[262px] flex-col rounded-[28px] bg-white/[0.03] p-[5px] ring-1 ring-white/[0.08]">
+            <div className="flex h-full flex-col gap-7 overflow-y-auto rounded-[23px] bg-[#091220]/95 px-[18px] pb-[18px] pt-[22px] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
+              <Link href={brandHref} className="group flex items-center gap-3 px-1">
+                <div className="flex size-[38px] shrink-0 items-center justify-center rounded-[11px] bg-[#f5a524] shadow-[inset_0_1px_0_rgba(255,255,255,0.45)] transition-transform duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] group-hover:scale-105">
+                  <span className="text-[16px] font-extrabold leading-none text-[#07101f]">
+                    SD
+                  </span>
+                </div>
+                <div className="flex flex-col gap-[3px]">
+                  <span className="text-[15px] font-semibold tracking-[-0.02em] text-[#f4f7fb]">
+                    System Design
+                  </span>
+                  <span className="text-[9px] font-semibold uppercase tracking-[0.2em] text-[#f5a524]">
+                    Admin command
+                  </span>
+                </div>
+              </Link>
+
+              <nav className="flex flex-col gap-1.5" aria-label="Primary navigation">
+                {navItems.map((item) => (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className={`flex h-[42px] w-full items-center gap-3 rounded-full px-3.5 text-[13px] transition-all duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] active:scale-[0.98] ${
+                      item.active
+                        ? "bg-[#2e200f] font-semibold text-[#f4f7fb] ring-1 ring-[#f5a524]/35 shadow-[inset_0_1px_0_rgba(245,165,36,0.18)]"
+                        : "font-medium text-[#91a0b7] hover:bg-white/[0.04] hover:text-[#f4f7fb]"
+                    }`}
+                  >
+                    <img src={item.icon} alt="" width={17} height={17} className="shrink-0" />
+                    <span className="truncate">{item.label}</span>
+                  </Link>
+                ))}
+              </nav>
+
+              <div className="mt-auto rounded-[18px] bg-white/[0.025] p-1 ring-1 ring-white/[0.06]">
+                <div className="flex flex-col gap-1 rounded-[14px] bg-[#0c1627] p-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
+                  <p className="text-[9px] font-semibold uppercase tracking-[0.2em] text-[#f5a524]">
+                    {isSuperAdmin ? "Super admin" : "Org admin"}
+                  </p>
+                  <p className="truncate text-[13px] font-semibold text-[#f4f7fb]">
+                    {profile.full_name}
+                  </p>
+                  <p className="truncate font-mono text-[11px] text-[#91a0b7]">{profile.email}</p>
+                  <form action={signOutAction} className="pt-2">
+                    <button
+                      type="submit"
+                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-white/[0.04] px-3 py-1 text-[11px] font-medium text-[#91a0b7] ring-1 ring-white/[0.07] transition-all duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] hover:bg-white/[0.08] hover:text-[#f5a524] active:scale-[0.97]"
+                    >
+                      <span>Sign out</span>
+                      <span aria-hidden="true">↗</span>
+                    </button>
+                  </form>
+                </div>
+              </div>
             </div>
-            <span className="text-[15px] font-medium text-[#f4f7fb]">System Design</span>
           </div>
+        </aside>
+
+        {/* Mobile Detached Fluid Island Header */}
+        <header className="sticky top-3 z-40 mx-auto mt-3 flex w-[calc(100%-2rem)] max-w-md items-center justify-between rounded-full bg-[#0a1322]/85 px-3 py-2 ring-1 ring-white/[0.1] backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.1)] lg:hidden">
+          <Link href={brandHref} className="flex items-center gap-2.5 pl-1">
+            <div className="flex size-8 items-center justify-center rounded-full bg-[#f5a524]">
+              <span className="text-[13px] font-extrabold text-[#07101f]">SD</span>
+            </div>
+            <span className="text-[14px] font-semibold tracking-[-0.02em] text-[#f4f7fb]">
+              System Design
+            </span>
+          </Link>
+
           <button
             type="button"
-            onClick={() => setMobileOpen(true)}
-            className="rounded-[8px] border border-[#253650] bg-[#132238] px-3 py-1.5 text-[12px] font-medium text-[#f4f7fb]"
+            onClick={() => setMobileOpen((prev) => !prev)}
+            aria-label={mobileOpen ? "Close navigation" : "Open navigation"}
+            aria-expanded={mobileOpen}
+            className="relative flex size-9 cursor-pointer items-center justify-center rounded-full bg-white/[0.06] ring-1 ring-white/[0.1] transition-transform duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] active:scale-95"
           >
-            Menu
+            <span
+              className={`absolute h-[1.5px] w-4 rounded-full bg-[#f4f7fb] transition-transform duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] ${
+                mobileOpen ? "translate-y-0 rotate-45" : "-translate-y-[3.5px] rotate-0"
+              }`}
+            />
+            <span
+              className={`absolute h-[1.5px] w-4 rounded-full bg-[#f4f7fb] transition-transform duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] ${
+                mobileOpen ? "translate-y-0 -rotate-45" : "translate-y-[3.5px] rotate-0"
+              }`}
+            />
           </button>
         </header>
 
-        <main className="mx-auto flex w-full max-w-[1188px] flex-1 flex-col gap-[24px] px-4 pb-[48px] pt-[24px] sm:px-[34px] sm:pt-[30px]">
+        {/* Mobile Full-Screen Modal Overlay with Staggered Mask Reveal */}
+        <div
+          className={`fixed inset-0 z-30 flex flex-col justify-between bg-[#050a14]/92 px-6 pb-8 pt-24 backdrop-blur-3xl transition-all duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] lg:hidden ${
+            mobileOpen ? "pointer-events-auto opacity-100" : "pointer-events-none opacity-0"
+          }`}
+          aria-hidden={!mobileOpen}
+        >
+          <nav className="flex flex-col gap-2" aria-label="Mobile navigation">
+            {navItems.map((item, idx) => (
+              <div key={item.href} className="overflow-hidden">
+                <Link
+                  href={item.href}
+                  onClick={() => setMobileOpen(false)}
+                  style={{ transitionDelay: mobileOpen ? `${idx * 45}ms` : "0ms" }}
+                  className={`flex h-12 items-center gap-3 rounded-full px-5 text-[15px] transition-all duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] ${
+                    mobileOpen ? "translate-y-0 opacity-100" : "translate-y-8 opacity-0"
+                  } ${
+                    item.active
+                      ? "bg-[#2e200f] font-semibold text-[#f4f7fb] ring-1 ring-[#f5a524]/35"
+                      : "bg-white/[0.03] font-medium text-[#91a0b7] ring-1 ring-white/[0.06]"
+                  }`}
+                >
+                  <img src={item.icon} alt="" width={17} height={17} className="shrink-0" />
+                  <span>{item.label}</span>
+                </Link>
+              </div>
+            ))}
+          </nav>
+
+          <div
+            style={{ transitionDelay: mobileOpen ? `${navItems.length * 45}ms` : "0ms" }}
+            className={`rounded-[22px] bg-white/[0.03] p-1 ring-1 ring-white/[0.08] transition-all duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] ${
+              mobileOpen ? "translate-y-0 opacity-100" : "translate-y-8 opacity-0"
+            }`}
+          >
+            <div className="flex items-center justify-between gap-3 rounded-[18px] bg-[#0a1322] p-4">
+              <div className="min-w-0">
+                <p className="text-[9px] font-semibold uppercase tracking-[0.2em] text-[#f5a524]">
+                  {isSuperAdmin ? "Super admin" : "Org admin"}
+                </p>
+                <p className="truncate text-[14px] font-semibold text-[#f4f7fb]">
+                  {profile.full_name}
+                </p>
+                <p className="truncate font-mono text-[11px] text-[#91a0b7]">{profile.email}</p>
+              </div>
+              <form action={signOutAction}>
+                <button
+                  type="submit"
+                  className="shrink-0 cursor-pointer rounded-full bg-white/[0.06] px-4 py-2 text-[12px] font-semibold text-[#f4f7fb] ring-1 ring-white/[0.1]"
+                >
+                  Sign out
+                </button>
+              </form>
+            </div>
+          </div>
+        </div>
+
+        {/* Main Workspace Canvas */}
+        <main className="relative z-10 mx-auto flex w-full max-w-[1220px] min-w-0 flex-1 flex-col gap-7 px-4 pb-16 pt-6 sm:px-8 sm:pt-8 lg:px-10 lg:py-9">
           {children}
         </main>
       </div>
-    </div>
+    </ToastProvider>
   );
 }

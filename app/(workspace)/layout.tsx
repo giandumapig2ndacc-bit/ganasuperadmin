@@ -16,7 +16,7 @@ export default function WorkspaceLayout({ children }: { children: React.ReactNod
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center bg-[#07101f] text-[13px] text-[#91a0b7]">
+        <div className="flex min-h-[100dvh] items-center justify-center bg-[#050a14] text-[13px] text-[#91a0b7]">
           Loading workspace...
         </div>
       }

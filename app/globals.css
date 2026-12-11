@@ -1,14 +1,14 @@
 @import "tailwindcss";
 
 :root {
-  --bg-app: #07101f;
-  --bg-sidebar: #0a1425;
-  --bg-surface: #0e1a2d;
-  --bg-elevated: #132238;
-  --bg-track: #182940;
-  --bg-amber-soft: #3b2a14;
-  --bg-green-soft: #12382d;
-  --border-subtle: #253650;
+  --bg-obsidian: #050a14;
+  --bg-bezel-outer: rgba(255, 255, 255, 0.03);
+  --bg-bezel-inner: #0a1322;
+  --bg-elevated: #0f1b30;
+  --bg-track: #132138;
+  --bg-amber-soft: #2e200f;
+  --bg-green-soft: #0f2f25;
+  --hairline: rgba(255, 255, 255, 0.08);
   --accent-amber: #f5a524;
   --accent-orange: #f97316;
   --accent-blue: #60a5fa;
@@ -16,14 +16,58 @@
   --text-primary: #f4f7fb;
   --text-secondary: #91a0b7;
   --text-muted: #607089;
+  --ease-spring: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 @theme inline {
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 }
 
 body {
-  background-color: var(--bg-app);
+  background-color: var(--bg-obsidian);
   color: var(--text-primary);
-  font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+}
+
+@keyframes revealUp {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 16px, 0) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes barScaleIn {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.animate-reveal {
+  animation: revealUp 720ms var(--ease-spring) both;
+}
+
+.animate-bar {
+  transform-origin: left center;
+  animation: barScaleIn 820ms var(--ease-spring) both;
+}
+
+/* Fixed non-scrolling subtle film grain overlay */
+.bg-grain-fixed {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.5) 0.5px, transparent 0.5px);
+  background-size: 24px 24px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-reveal,
+  .animate-bar {
+    animation: none;
+  }
 }
