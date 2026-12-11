@@ -51,8 +51,8 @@ begin
       {"label":"Parts inventory","value":"91%","detail":"12 low-stock items","icon":"shield-check"}
     ]'::jsonb,
     '[
-      {"title":"Parts inventory","body":"1,842 stocked parts • 12 low-stock alerts • $42.8K inventory value."},
-      {"title":"Invoices","body":"$128K issued • $94K collected • 8 invoices due this week."}
+      {"title":"Parts inventory","body":"1,842 stocked parts • 12 low-stock alerts • ₱42.8K inventory value."},
+      {"title":"Invoices","body":"₱128K issued • ₱94K collected • 8 invoices due this week."}
     ]'::jsonb,
     now() - interval '2 days'
   ),
@@ -67,10 +67,10 @@ begin
       {"label":"Vehicle inventory","value":"124","detail":"18 arriving soon","icon":"boxes"},
       {"label":"Customers","value":"86 active","detail":"14 new today","icon":"warehouse"},
       {"label":"Test drives","value":"28","detail":"11 scheduled","icon":"gauge"},
-      {"label":"Closed deals","value":"19","detail":"$684K this month","icon":"shield-check"}
+      {"label":"Closed deals","value":"19","detail":"₱684K this month","icon":"shield-check"}
     ]'::jsonb,
     '[
-      {"title":"Sales this month","body":"19 vehicles sold • $684K gross sales • 7.2 day average close time."},
+      {"title":"Sales this month","body":"19 vehicles sold • ₱684K gross sales • 7.2 day average close time."},
       {"title":"Service appointments","body":"32 scheduled this week • 84% bay utilization • 4 waiting approvals."}
     ]'::jsonb,
     now() - interval '1 day'
@@ -80,14 +80,14 @@ begin
   -- Products (8 records matching Figma Consolidated Products)
   if not exists (select 1 from public.products) then
     insert into public.products (organization_id, name, category, unit_price_label, availability, updated_label, created_at) values
-      (v_food_id, 'Premium Flour Blend', 'Raw product', '$42.00 / bag', 'In stock', 'Sep 21', now() - interval '8 hours'),
-      (v_food_id, 'Private Label Production', 'Manufacturing service', 'From $8,500', 'Available', 'Sep 20', now() - interval '7 hours'),
-      (v_hw_id, 'Preventive Maintenance', 'Service plan', '$249 / visit', 'Available', 'Sep 21', now() - interval '6 hours'),
-      (v_hw_id, 'Hydraulic Pump Repair', 'Repair service', 'From $680', '3-day lead', 'Sep 19', now() - interval '5 hours'),
-      (v_toy_id, 'Toyota Camry Hybrid', 'Vehicle', '$32,400', '12 units', 'Sep 21', now() - interval '4 hours'),
-      (v_toy_id, 'Toyota RAV4', 'Vehicle', '$35,900', '8 units', 'Sep 21', now() - interval '3 hours'),
-      (v_toy_id, 'Fleet Service Package', 'Service plan', '$1,240 / yr', 'Available', 'Sep 18', now() - interval '2 hours'),
-      (v_hw_id, 'Industrial Parts Kit', 'Parts', '$390', 'Low stock', 'Sep 20', now() - interval '1 hour');
+      (v_food_id, 'Premium Flour Blend', 'Raw product', '₱42.00 / bag', 'In stock', 'Sep 21', now() - interval '8 hours'),
+      (v_food_id, 'Private Label Production', 'Manufacturing service', 'From ₱8,500', 'Available', 'Sep 20', now() - interval '7 hours'),
+      (v_hw_id, 'Preventive Maintenance', 'Service plan', '₱249 / visit', 'Available', 'Sep 21', now() - interval '6 hours'),
+      (v_hw_id, 'Hydraulic Pump Repair', 'Repair service', 'From ₱680', '3-day lead', 'Sep 19', now() - interval '5 hours'),
+      (v_toy_id, 'Toyota Camry Hybrid', 'Vehicle', '₱32,400', '12 units', 'Sep 21', now() - interval '4 hours'),
+      (v_toy_id, 'Toyota RAV4', 'Vehicle', '₱35,900', '8 units', 'Sep 21', now() - interval '3 hours'),
+      (v_toy_id, 'Fleet Service Package', 'Service plan', '₱1,240 / yr', 'Available', 'Sep 18', now() - interval '2 hours'),
+      (v_hw_id, 'Industrial Parts Kit', 'Parts', '₱390', 'Low stock', 'Sep 20', now() - interval '1 hour');
   end if;
 
   -- Operational records
@@ -124,7 +124,7 @@ begin
   -- Activity logs
   if not exists (select 1 from public.activity_logs) then
     insert into public.activity_logs (organization_id, message, indicator_color, time_label, created_at) values
-      (v_toy_id, 'Toyota Dealership closed deal #TD-2048 • $48,500', '#f5a524', '12m', now() - interval '12 minutes'),
+      (v_toy_id, 'Toyota Dealership closed deal #TD-2048 • ₱48,500', '#f5a524', '12m', now() - interval '12 minutes'),
       (v_food_id, 'Food Manufacturing completed batch FM-882', '#60a5fa', '28m', now() - interval '28 minutes'),
       (v_hw_id, 'Hardware Services assigned ticket HS-1172', '#60a5fa', '1h', now() - interval '1 hour'),
       (v_toy_id, 'Toyota Dealership added 12 vehicles to inventory', '#60a5fa', '2h', now() - interval '2 hours');

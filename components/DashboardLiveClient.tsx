@@ -91,6 +91,7 @@ export function DashboardLiveClient({
               <select
                 id="dashboard-org-scope"
                 name="organization"
+                autoComplete="off"
                 aria-label="Filter dashboard by organization"
                 value={selectedOrgSlug}
                 onChange={(e) => handleOrgChange(e.target.value)}
@@ -136,7 +137,7 @@ export function DashboardLiveClient({
           label={dashboard.selectedOrg ? `${dashboard.selectedOrg.name} revenue` : "Group revenue"}
           value={formatRevenueCompact(dashboard.groupRevenueCents)}
           detail={`${formatPhp(dashboard.exactRevenuePhp)} total`}
-          icon="dollar-sign"
+          icon="peso-sign"
         />
         <KpiCard
           delayMs={100}
@@ -191,6 +192,7 @@ export function DashboardLiveClient({
                 <select
                   id="dashboard-chart-period"
                   name="period"
+                  autoComplete="off"
                   aria-label="Chart time period"
                   value={period}
                   onChange={(e) => setPeriod(e.target.value as DashboardPeriod)}
@@ -342,6 +344,7 @@ export function DashboardLiveClient({
               </div>
               <p className="mt-0.5 text-[11px] text-[#91a0b7]">
                 Category: {activeItem.category} • {activeItem.unitsLabel}
+                {activeItem.isCatalogOnly ? " • Catalog unit price" : ""}
               </p>
             </div>
           )}
@@ -471,6 +474,7 @@ export function DashboardLiveClient({
                   <p className="font-mono text-[11px] text-[#91a0b7]">
                     {dashboard.highlights.bestSellingItem.unitsLabel} •{" "}
                     {formatPhp(dashboard.highlights.bestSellingItem.revenuePhp)}
+                    {dashboard.highlights.bestSellingItem.isCatalogOnly ? " (catalog)" : ""}
                   </p>
                 </div>
               )}

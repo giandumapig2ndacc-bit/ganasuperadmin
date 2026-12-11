@@ -9,6 +9,7 @@ import type { IconKey, Organization, Profile } from "@/lib/types";
 
 interface WorkspaceShellProps {
   profile: Profile;
+  isSuperAdmin: boolean;
   organizations: Organization[];
   children: React.ReactNode;
 }
@@ -26,7 +27,12 @@ function getOrgNavIcon(iconKey: IconKey, active: boolean): string {
   }
 }
 
-export function WorkspaceShell({ profile, organizations, children }: WorkspaceShellProps) {
+export function WorkspaceShell({
+  profile,
+  isSuperAdmin,
+  organizations,
+  children,
+}: WorkspaceShellProps) {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -50,7 +56,6 @@ export function WorkspaceShell({ profile, organizations, children }: WorkspaceSh
     };
   }, [mobileOpen]);
 
-  const isSuperAdmin = profile.role === "super_admin";
   const visibleOrgs = isSuperAdmin
     ? organizations
     : organizations.filter((org) => org.id === profile.organization_id);

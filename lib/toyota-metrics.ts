@@ -535,3 +535,23 @@ export function computeToyotaSnapshot(
     categoryMix,
   };
 }
+
+export async function fetchPagedRows<T>(
+  fetchPage: (
+    from: number,
+    to: number
+  ) => PromiseLike<{ data: T[] | null; error: { message: string; code?: string } | null }>,
+  pageSize = 1000,
+  maxPages = 10
+): Promise<{ data: T[] | null; error: { message: string; code?: string } | null }> {
+  const rows: T[] = [];
+  for (let page = 0; page < maxPages; page++) {
+    const from = page * pageSize;
+    const { data, error } = await fetchPage(from, from + pageSize - 1);
+    if (error) return { data: null, error };
+    const batch = data ?? [];
+    rows.push(...batch);
+    if (batch.length < pageSize) break;
+  }
+  return { data: rows, error: null };
+}

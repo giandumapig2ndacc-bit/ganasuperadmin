@@ -3,10 +3,10 @@ import { WorkspaceShell } from "@/components/WorkspaceShell";
 import { requireWorkspaceContext } from "@/lib/supabase/server";
 
 async function AuthenticatedShell({ children }: { children: React.ReactNode }) {
-  const { profile, organizations } = await requireWorkspaceContext();
+  const { profile, isSuperAdmin, organizations } = await requireWorkspaceContext();
 
   return (
-    <WorkspaceShell profile={profile} organizations={organizations}>
+    <WorkspaceShell profile={profile} isSuperAdmin={isSuperAdmin} organizations={organizations}>
       {children}
     </WorkspaceShell>
   );

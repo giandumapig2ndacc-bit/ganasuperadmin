@@ -10,6 +10,21 @@ export interface ActionResult {
   error?: string;
 }
 
+const READ_ONLY_TOYOTA_ERROR =
+  "Toyota Dealership is a live read-only feed. Make changes inside Toyota Admin.";
+
+async function isToyotaOrgId(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  organizationId: string
+): Promise<boolean> {
+  const { data } = await supabase
+    .from("organizations")
+    .select("slug")
+    .eq("id", organizationId)
+    .maybeSingle();
+  return data?.slug === "toyota-dealership";
+}
+
 export async function signOutAction() {
   const supabase = await createClient();
   await supabase.auth.signOut();
@@ -110,7 +125,20 @@ export async function updateProductAvailabilityAction(
   const clean = availability.trim();
   if (!clean) return { ok: false, error: "Availability cannot be empty." };
 
-  const today = new Date().toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  const { data: existing } = await supabase
+    .from("products")
+    .select("organization_id")
+    .eq("id", productId)
+    .maybeSingle();
+  if (existing && (await isToyotaOrgId(supabase, existing.organization_id))) {
+    return { ok: false, error: READ_ONLY_TOYOTA_ERROR };
+  }
+
+  const today = new Date().toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    timeZone: "Asia/Manila",
+  });
   const { data, error } = await supabase
     .from("products")
     .update({ availability: clean, updated_label: today })
@@ -143,6 +171,10 @@ export async function createOrgRecordAction(formData: FormData): Promise<ActionR
 
   if (!organizationId || !referenceCode || !customerName || !itemLabel || !ownerOrMetric || !status) {
     return { ok: false, error: "All record fields are required." };
+  }
+
+  if (slug === "toyota-dealership" || (await isToyotaOrgId(supabase, organizationId))) {
+    return { ok: false, error: READ_ONLY_TOYOTA_ERROR };
   }
 
   const { error } = await supabase.from("org_records").insert({
@@ -186,6 +218,18 @@ export async function updateOrgRecordStatusAction(
 
   const clean = status.trim();
   if (!clean) return { ok: false, error: "Status cannot be empty." };
+  if (slug === "toyota-dealership") {
+    return { ok: false, error: READ_ONLY_TOYOTA_ERROR };
+  }
+
+  const { data: existing } = await supabase
+    .from("org_records")
+    .select("organization_id")
+    .eq("id", recordId)
+    .maybeSingle();
+  if (existing && (await isToyotaOrgId(supabase, existing.organization_id))) {
+    return { ok: false, error: READ_ONLY_TOYOTA_ERROR };
+  }
 
   const { data, error } = await supabase
     .from("org_records")
@@ -212,6 +256,22 @@ export async function updatePipelineStageAction(
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return { ok: false, error: "Authentication required." };
+
+  if (!Number.isFinite(count)) {
+    return { ok: false, error: "Invalid pipeline stage count." };
+  }
+  if (slug === "toyota-dealership") {
+    return { ok: false, error: READ_ONLY_TOYOTA_ERROR };
+  }
+
+  const { data: existing } = await supabase
+    .from("pipeline_stages")
+    .select("organization_id")
+    .eq("id", stageId)
+    .maybeSingle();
+  if (existing && (await isToyotaOrgId(supabase, existing.organization_id))) {
+    return { ok: false, error: READ_ONLY_TOYOTA_ERROR };
+  }
 
   const nextCount = Math.max(0, Math.round(count));
   const { data, error } = await supabase

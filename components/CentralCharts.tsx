@@ -17,11 +17,14 @@ export function RevenueOverTimeChart({ series, scopedOrgName }: RevenueOverTimeC
     return (
       <div className="flex min-h-[220px] flex-col items-center justify-center rounded-[14px] bg-[#060c18] px-5 py-8 text-center ring-1 ring-white/[0.06]">
         <p className="text-[13px] font-medium text-[#f4f7fb]">
-          No monthly trend series for {scopedOrgName ?? "this filter"}
+          {scopedOrgName
+            ? `No monthly trend series for ${scopedOrgName}`
+            : "Toyota live monthly trend unavailable"}
         </p>
         <p className="mt-1.5 max-w-[380px] text-[11.5px] leading-relaxed text-[#607089]">
-          Dated monthly transaction points stream live from Toyota Dealership. Switch to All
-          organizations or Toyota Dealership to inspect monthly sales velocity.
+          {scopedOrgName
+            ? "Dated monthly transaction points stream live from Toyota Dealership. Switch to All organizations or Toyota Dealership to inspect monthly sales velocity."
+            : "Toyota Dealership live telemetry is offline or has no completed dated sales yet. Click Refresh to reconnect."}
         </p>
       </div>
     );

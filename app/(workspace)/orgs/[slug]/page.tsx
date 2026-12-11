@@ -8,18 +8,18 @@ import type { OrgRecord, PipelineStage } from "@/lib/types";
 
 async function OrgWorkspaceContent({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const { supabase, profile, organizations } = await requireWorkspaceContext();
+  const { supabase, profile, isSuperAdmin, organizations } = await requireWorkspaceContext();
 
   const organization = organizations.find((o) => o.slug === slug);
   if (!organization) {
-    if (profile.role !== "super_admin") {
+    if (!isSuperAdmin) {
       const ownOrg = organizations.find((o) => o.id === profile.organization_id);
       if (ownOrg) redirect(`/orgs/${ownOrg.slug}`);
     }
     notFound();
   }
 
-  if (profile.role !== "super_admin" && profile.organization_id !== organization.id) {
+  if (!isSuperAdmin && profile.organization_id !== organization.id) {
     const ownOrg = organizations.find((o) => o.id === profile.organization_id);
     redirect(ownOrg ? `/orgs/${ownOrg.slug}` : "/login");
   }
@@ -28,18 +28,22 @@ async function OrgWorkspaceContent({ params }: { params: Promise<{ slug: string 
 
   // shortcut: capped at 200 operational records; add pagination when an org exceeds 200 active records
   const [{ data: recordsData }, { data: stagesData }, initialToyotaLive] = await Promise.all([
-    supabase
-      .from("org_records")
-      .select("*")
-      .eq("organization_id", organization.id)
-      .order("sort_order", { ascending: true })
-      .order("created_at", { ascending: false })
-      .limit(200),
-    supabase
-      .from("pipeline_stages")
-      .select("*")
-      .eq("organization_id", organization.id)
-      .order("sort_order", { ascending: true }),
+    isToyota
+      ? Promise.resolve({ data: [] as OrgRecord[] })
+      : supabase
+          .from("org_records")
+          .select("*")
+          .eq("organization_id", organization.id)
+          .order("sort_order", { ascending: true })
+          .order("created_at", { ascending: false })
+          .limit(200),
+    isToyota
+      ? Promise.resolve({ data: [] as PipelineStage[] })
+      : supabase
+          .from("pipeline_stages")
+          .select("*")
+          .eq("organization_id", organization.id)
+          .order("sort_order", { ascending: true }),
     isToyota ? fetchToyotaSnapshot(organization.id) : Promise.resolve(null),
   ]);
 
@@ -48,7 +52,7 @@ async function OrgWorkspaceContent({ params }: { params: Promise<{ slug: string 
       organization={organization}
       records={(recordsData ?? []) as OrgRecord[]}
       stages={(stagesData ?? []) as PipelineStage[]}
-      isSuperAdmin={profile.role === "super_admin"}
+      isSuperAdmin={isSuperAdmin}
       initialToyotaLive={initialToyotaLive}
     />
   );

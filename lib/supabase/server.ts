@@ -62,6 +62,7 @@ export const requireWorkspaceContext = cache(async () => {
     supabase,
     user,
     profile,
+    isSuperAdmin: user.app_metadata?.role === "super_admin",
     organizations: (orgs ?? []) as Organization[],
   };
 });

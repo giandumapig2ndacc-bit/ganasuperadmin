@@ -44,16 +44,29 @@ export function OrgWorkspaceClient({
   );
   useWorkspaceRealtime(["org_records", "pipeline_stages"], organization.id, !isToyotaWorkspace);
   const liveSnap = live?.connected ? live.snapshot : null;
-  const isReadOnlyLive = Boolean(liveSnap);
+  const isReadOnlyLive = isToyotaWorkspace;
+  const isLiveOffline = isToyotaWorkspace && !liveSnap;
 
-  const activeKpis = liveSnap ? liveSnap.kpis : organization.kpis;
-  const activeTableTitle = liveSnap ? liveSnap.tableTitle : organization.table_title;
+  const activeKpis = liveSnap ? liveSnap.kpis : isToyotaWorkspace ? [] : organization.kpis;
+  const activeTableTitle = liveSnap
+    ? liveSnap.tableTitle
+    : isToyotaWorkspace
+    ? "Recent sales & test drives"
+    : organization.table_title;
   const rawColumns = liveSnap ? liveSnap.tableColumns : organization.table_columns;
   const columns =
     rawColumns.length === 5 ? rawColumns : ["Reference", "Customer", "Item", "Owner", "Status"];
-  const activeRecords = liveSnap ? liveSnap.records : records;
-  const activeStages: ToyotaPipelineStage[] = liveSnap ? liveSnap.stages : stages;
-  const activeSummaryPanels = liveSnap ? liveSnap.summaryPanels : organization.summary_panels;
+  const activeRecords = liveSnap ? liveSnap.records : isToyotaWorkspace ? [] : records;
+  const activeStages: ToyotaPipelineStage[] = liveSnap
+    ? liveSnap.stages
+    : isToyotaWorkspace
+    ? []
+    : stages;
+  const activeSummaryPanels = liveSnap
+    ? liveSnap.summaryPanels
+    : isToyotaWorkspace
+    ? []
+    : organization.summary_panels;
 
   const maxStageCount = Math.max(1, ...activeStages.map((s) => s.count));
 
@@ -154,6 +167,26 @@ export function OrgWorkspaceClient({
       </header>
 
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {isLiveOffline && (
+          <DoubleBezel
+            tone="amber"
+            className="sm:col-span-2 xl:col-span-4"
+            innerClassName="flex flex-wrap items-center justify-between gap-3 px-5 py-4"
+          >
+            <p className="text-[13px] text-[#f4f7fb]">
+              Toyota live telemetry is offline ({live?.error ?? "unable to reach dealership feed"}).
+              Read-only lock remains active until connection resumes.
+            </p>
+            <button
+              type="button"
+              onClick={refresh}
+              disabled={refreshing}
+              className="cursor-pointer rounded-full bg-[#f5a524] px-3.5 py-1.5 text-[11px] font-semibold text-[#07101f]"
+            >
+              {refreshing ? "Retrying..." : "Retry sync"}
+            </button>
+          </DoubleBezel>
+        )}
         {activeKpis.map((kpi, idx) => (
           <KpiCard
             key={kpi.label}

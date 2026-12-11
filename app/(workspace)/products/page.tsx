@@ -7,9 +7,9 @@ import { fetchToyotaSnapshot } from "@/lib/toyota";
 import type { Product } from "@/lib/types";
 
 async function ProductsContent() {
-  const { supabase, profile, organizations } = await requireWorkspaceContext();
+  const { supabase, profile, isSuperAdmin, organizations } = await requireWorkspaceContext();
 
-  if (profile.role !== "super_admin") {
+  if (!isSuperAdmin) {
     const ownOrg = organizations.find((o) => o.id === profile.organization_id);
     redirect(ownOrg ? `/orgs/${ownOrg.slug}` : "/login");
   }

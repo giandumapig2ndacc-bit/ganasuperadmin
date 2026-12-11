@@ -12,6 +12,7 @@ const TOYOTA_TABLES = [
   "activity_log",
 ] as const;
 
+const RETRY_DELAY_MS = 8_000;
 let activeOrgId: string | undefined;
 
 const hub = createToyotaBroadcastHub({
@@ -19,14 +20,26 @@ const hub = createToyotaBroadcastHub({
   fetchSnapshot: () => fetchToyotaSnapshot(activeOrgId),
   startUpstream: (onChange, onStatus) => {
     let closed = false;
-    let cleanupChannel: (() => void) | null = null;
-    let refreshTimer: ReturnType<typeof setInterval> | null = null;
+    let cleanupAttempt: (() => void) | null = null;
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
 
-    void (async () => {
+    const scheduleRetry = () => {
+      if (closed || retryTimer) return;
+      retryTimer = setTimeout(() => {
+        retryTimer = null;
+        if (!closed) void connect();
+      }, RETRY_DELAY_MS);
+    };
+
+    const connect = async () => {
+      cleanupAttempt?.();
+      cleanupAttempt = null;
+
       const cfg = await getToyotaRealtimeConfig();
       if (closed) return;
       if ("error" in cfg) {
         onStatus("offline");
+        scheduleRetry();
         return;
       }
 
@@ -34,7 +47,10 @@ const hub = createToyotaBroadcastHub({
         auth: { persistSession: false, autoRefreshToken: false },
       });
       await rtClient.realtime.setAuth(cfg.accessToken);
-      if (closed) return;
+      if (closed) {
+        await rtClient.realtime.disconnect();
+        return;
+      }
 
       const channel = rtClient.channel("toyota-superadmin-realtime");
       for (const table of TOYOTA_TABLES) {
@@ -47,29 +63,38 @@ const hub = createToyotaBroadcastHub({
 
       channel.subscribe((status) => {
         if (closed) return;
-        if (status === "SUBSCRIBED") onStatus("live");
-        else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+        if (status === "SUBSCRIBED") {
+          onStatus("live");
+        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
           onStatus("reconnecting");
+          scheduleRetry();
         }
       });
 
-      // Keep upstream Realtime JWT fresh every 40 minutes for long-lived tabs.
-      refreshTimer = setInterval(async () => {
+      const refreshTimer = setInterval(async () => {
         const nextCfg = await getToyotaRealtimeConfig();
         if (!closed && !("error" in nextCfg)) {
           await rtClient.realtime.setAuth(nextCfg.accessToken);
         }
       }, 40 * 60_000);
 
-      cleanupChannel = () => {
+      cleanupAttempt = () => {
+        clearInterval(refreshTimer);
         void rtClient.removeChannel(channel);
+        void rtClient.realtime.disconnect();
       };
-    })();
+    };
+
+    void connect();
 
     return () => {
       closed = true;
-      if (refreshTimer) clearInterval(refreshTimer);
-      cleanupChannel?.();
+      if (retryTimer) {
+        clearTimeout(retryTimer);
+        retryTimer = null;
+      }
+      cleanupAttempt?.();
+      cleanupAttempt = null;
     };
   },
 });

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { useEffect, useId, useRef } from "react";
 import { createClient } from "@/lib/supabase/client";
 
 export function useWorkspaceRealtime(
@@ -10,6 +10,7 @@ export function useWorkspaceRealtime(
   enabled = true
 ) {
   const router = useRouter();
+  const mountId = useId();
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const tablesKey = tables.join(",");
 
@@ -17,7 +18,7 @@ export function useWorkspaceRealtime(
     if (!enabled || !tablesKey) return;
 
     const supabase = createClient();
-    const channelName = `workspace-rt-${tablesKey}-${organizationId ?? "all"}`;
+    const channelName = `workspace-rt-${tablesKey}-${organizationId ?? "all"}-${mountId}`;
     const channel = supabase.channel(channelName);
 
     const scheduleRefresh = () => {
@@ -50,5 +51,5 @@ export function useWorkspaceRealtime(
       }
       void supabase.removeChannel(channel);
     };
-  }, [tablesKey, organizationId, enabled, router]);
+  }, [tablesKey, organizationId, enabled, router, mountId]);
 }

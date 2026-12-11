@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import {
   computeToyotaSnapshot,
+  fetchPagedRows,
   type ToyotaActivityRow,
   type ToyotaCustomerRow,
   type ToyotaInquiryRow,
@@ -17,6 +18,7 @@ const DEFAULT_TOYOTA_ADMIN_URL = "https://toyotaadealershipadmin.vercel.app";
 let cachedToken: { accessToken: string; expiresAtMs: number } | null = null;
 let inFlightSignIn: Promise<{ accessToken: string; expiresAtMs: number } | { error: string }> | null =
   null;
+let latestSnapshotCache: { result: ToyotaLiveResult; atMs: number } | null = null;
 
 async function ensureToyotaAccessToken(
   url: string,
@@ -99,26 +101,9 @@ async function getToyotaClient(): Promise<{ client: SupabaseClient | null; error
   };
 }
 
+// shortcut: capped at 10,000 rows per table; move rollups to a SQL RPC if Toyota exceeds 10k sales
+const MAX_PAGES = 10;
 const PAGE_SIZE = 1000;
-const MAX_PAGES = 10; // shortcut: capped at 10,000 rows per table; move rollups to a SQL RPC if Toyota exceeds 10k sales
-
-async function fetchPaged<T>(
-  fetchPage: (
-    from: number,
-    to: number
-  ) => PromiseLike<{ data: T[] | null; error: { message: string; code?: string } | null }>
-): Promise<{ data: T[] | null; error: { message: string; code?: string } | null }> {
-  const rows: T[] = [];
-  for (let page = 0; page < MAX_PAGES; page++) {
-    const from = page * PAGE_SIZE;
-    const { data, error } = await fetchPage(from, from + PAGE_SIZE - 1);
-    if (error) return { data: null, error };
-    const batch = data ?? [];
-    rows.push(...batch);
-    if (batch.length < PAGE_SIZE) break;
-  }
-  return { data: rows, error: null };
-}
 
 async function queryToyotaTables(client: SupabaseClient) {
   return Promise.all([
@@ -132,21 +117,32 @@ async function queryToyotaTables(client: SupabaseClient) {
       .select("id, model, year, available, reserved, status, updated_at")
       .order("updated_at", { ascending: false })
       .limit(200),
-    fetchPaged<ToyotaCustomerRow>((from, to) =>
-      client.from("customers").select("id, status").order("id", { ascending: true }).range(from, to)
+    fetchPagedRows<ToyotaCustomerRow>(
+      (from, to) =>
+        client.from("customers").select("id, status").order("id", { ascending: true }).range(from, to),
+      PAGE_SIZE,
+      MAX_PAGES
     ),
-    fetchPaged<ToyotaSaleRow>((from, to) =>
-      client
-        .from("sales")
-        .select("id, reference, customer_name, vehicle_name, sale_date, status, amount")
-        .order("created_at", { ascending: false })
-        .range(from, to)
+    fetchPagedRows<ToyotaSaleRow>(
+      (from, to) =>
+        client
+          .from("sales")
+          .select("id, reference, customer_name, vehicle_name, sale_date, status, amount")
+          .order("created_at", { ascending: false })
+          .range(from, to),
+      PAGE_SIZE,
+      MAX_PAGES
     ),
-    client
-      .from("test_drives")
-      .select("id, customer_name, vehicle_name, preferred_date, advisor_name, status")
-      .order("created_at", { ascending: false })
-      .limit(200),
+    fetchPagedRows<ToyotaTestDriveRow>(
+      (from, to) =>
+        client
+          .from("test_drives")
+          .select("id, customer_name, vehicle_name, preferred_date, advisor_name, status")
+          .order("created_at", { ascending: false })
+          .range(from, to),
+      PAGE_SIZE,
+      MAX_PAGES
+    ),
     client.from("inquiries_services").select("id, category, status").limit(200),
     client
       .from("activity_log")
@@ -186,6 +182,46 @@ export async function authorizeToyotaAccess(
     return { ok: false, status: 403, error: "Forbidden" };
   }
   return { ok: true, toyotaOrgId: profile?.organization_id ?? undefined };
+}
+
+export async function pingToyotaConnection(): Promise<ToyotaLiveResult> {
+  const adminUrl = process.env.TOYOTA_ADMIN_URL?.trim() || DEFAULT_TOYOTA_ADMIN_URL;
+  const fetchedAt = new Date().toISOString();
+
+  const { client, error } = await getToyotaClient();
+  if (!client) {
+    return { connected: false, fetchedAt, adminUrl, error, snapshot: null };
+  }
+
+  try {
+    const { error: pingErr } = await client.from("vehicles").select("id").limit(1);
+    if (pingErr) {
+      return { connected: false, fetchedAt, adminUrl, error: pingErr.message, snapshot: null };
+    }
+    return { connected: true, fetchedAt, adminUrl, snapshot: null };
+  } catch (err) {
+    return {
+      connected: false,
+      fetchedAt,
+      adminUrl,
+      error: err instanceof Error ? err.message : "Failed to ping Toyota Supabase.",
+      snapshot: null,
+    };
+  }
+}
+
+export async function getRecentOrFreshToyotaSnapshot(
+  toyotaOrgId?: string,
+  maxAgeMs = 3_000
+): Promise<ToyotaLiveResult> {
+  if (
+    latestSnapshotCache &&
+    latestSnapshotCache.result.connected &&
+    Date.now() - latestSnapshotCache.atMs < maxAgeMs
+  ) {
+    return latestSnapshotCache.result;
+  }
+  return fetchToyotaSnapshot(toyotaOrgId);
 }
 
 export async function fetchToyotaSnapshot(toyotaOrgId?: string): Promise<ToyotaLiveResult> {
@@ -239,12 +275,14 @@ export async function fetchToyotaSnapshot(toyotaOrgId?: string): Promise<ToyotaL
       toyotaOrgId ?? "toyota-live"
     );
 
-    return {
+    const okResult: ToyotaLiveResult = {
       connected: true,
       fetchedAt,
       adminUrl,
       snapshot,
     };
+    latestSnapshotCache = { result: okResult, atMs: Date.now() };
+    return okResult;
   } catch (err) {
     return {
       connected: false,

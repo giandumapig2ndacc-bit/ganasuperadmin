@@ -3,18 +3,17 @@ import { redirect } from "next/navigation";
 import { OrganizationsClient } from "@/components/OrganizationsClient";
 import { WorkspaceSkeleton } from "@/components/WorkspaceSkeleton";
 import { requireWorkspaceContext } from "@/lib/supabase/server";
-import { fetchToyotaSnapshot } from "@/lib/toyota";
+import { pingToyotaConnection } from "@/lib/toyota";
 
 async function OrganizationsContent() {
-  const { profile, organizations } = await requireWorkspaceContext();
+  const { profile, isSuperAdmin, organizations } = await requireWorkspaceContext();
 
-  if (profile.role !== "super_admin") {
+  if (!isSuperAdmin) {
     const ownOrg = organizations.find((o) => o.id === profile.organization_id);
     redirect(ownOrg ? `/orgs/${ownOrg.slug}` : "/login");
   }
 
-  const toyotaOrgId = organizations.find((o) => o.slug === "toyota-dealership")?.id;
-  const toyotaLive = await fetchToyotaSnapshot(toyotaOrgId);
+  const toyotaLive = await pingToyotaConnection();
 
   return (
     <OrganizationsClient

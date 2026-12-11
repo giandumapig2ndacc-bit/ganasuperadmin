@@ -3,6 +3,7 @@ import type { OrgKpi } from "@/lib/types";
 
 const KPI_ICON_SRC: Record<string, string> = {
   "dollar-sign": "/icons/dollar-sign.svg",
+  "peso-sign": "/icons/peso-sign.svg",
   users: "/icons/users.svg",
   "check-circle": "/icons/check-circle.svg",
   "building-amber": "/icons/building-amber.svg",
@@ -16,7 +17,7 @@ interface KpiCardProps {
   label: string;
   value: string;
   detail: string;
-  icon: OrgKpi["icon"] | "dollar-sign" | "users" | "check-circle" | "building-amber";
+  icon: OrgKpi["icon"] | "dollar-sign" | "peso-sign" | "users" | "check-circle" | "building-amber";
   featured?: boolean;
   delayMs?: number;
   className?: string;

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { authorizeToyotaAccess, fetchToyotaSnapshot } from "@/lib/toyota";
+import { authorizeToyotaAccess, getRecentOrFreshToyotaSnapshot } from "@/lib/toyota";
 import { subscribeToyotaRealtime } from "@/lib/toyota-realtime";
 
 const encoder = new TextEncoder();
@@ -60,8 +60,8 @@ export async function GET(request: Request) {
         }
       });
 
-      // Push an authoritative initial snapshot as soon as the SSE stream opens.
-      void fetchToyotaSnapshot(auth.toyotaOrgId).then((initial) => {
+      // Push an initial snapshot (reusing recent SSR cache within 3s to prevent double Toyota fetches).
+      void getRecentOrFreshToyotaSnapshot(auth.toyotaOrgId).then((initial) => {
         sendChunk(formatSse("snapshot", initial));
       });
 

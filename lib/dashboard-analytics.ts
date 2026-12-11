@@ -11,6 +11,7 @@ export interface TopItemStat {
   unitsLabel: string;
   unitsNumeric: number;
   revenuePhp: number;
+  isCatalogOnly?: boolean;
   pctOfTop: number;
   color: string;
 }
@@ -152,6 +153,7 @@ export function computeCentralDashboardData(input: {
       unitsLabel: prod.availability,
       unitsNumeric: 1,
       revenuePhp: parsePricePhp(prod.unit_price_label),
+      isCatalogOnly: true,
     });
   }
 
