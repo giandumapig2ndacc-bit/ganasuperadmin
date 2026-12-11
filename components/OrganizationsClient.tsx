@@ -57,21 +57,20 @@ export function OrganizationsClient({ organizations }: { organizations: Organiza
   return (
     <>
       <header className="animate-reveal flex flex-wrap items-end justify-between gap-4">
-        <div className="flex flex-col gap-3">
-          <span className="w-fit rounded-full bg-[#EFE8DA] px-3.5 py-1 text-[10px] font-semibold uppercase tracking-[0.22em] text-[#B86B11] ring-1 ring-[#161412]/[0.08]">
+        <div className="flex flex-col gap-2">
+          <span className="w-fit rounded-full bg-[#2e200f] px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#f5a524] ring-1 ring-[#f5a524]/25">
             Company directory
           </span>
-          <h1 className="font-serif text-[38px] font-normal leading-[1.04] tracking-[-0.03em] text-[#161412] sm:text-[50px]">
-            Operating <em className="italic text-[#B86B11]">Organizations</em>
+          <h1 className="text-[28px] font-semibold tracking-[-0.03em] text-[#f4f7fb] sm:text-[34px]">
+            Organizations
           </h1>
-          <p className="text-[14px] font-normal text-[#5F5950]">
+          <p className="text-[14px] font-normal text-[#91a0b7]">
             Manage operating companies, admins, and access
           </p>
         </div>
 
         <PillButton
           icon="plus"
-          variant="primary"
           onClick={() => {
             setError(null);
             setModalOpen(true);
@@ -81,17 +80,17 @@ export function OrganizationsClient({ organizations }: { organizations: Organiza
         </PillButton>
       </header>
 
-      <section className="grid grid-cols-1 gap-5 sm:grid-cols-12">
+      <section className="grid grid-cols-1 gap-4 sm:grid-cols-12">
         <DoubleBezel
           style={{ animationDelay: "60ms" }}
           className="animate-reveal sm:col-span-5"
-          tone="espresso"
-          innerClassName="flex flex-col justify-between gap-2 p-6"
+          tone="amber"
+          innerClassName="flex flex-col gap-1.5 p-5"
         >
-          <p className="font-mono text-[32px] font-semibold tabular-nums text-[#F5F1E8]">
+          <p className="font-mono text-[28px] font-semibold tabular-nums text-[#f4f7fb]">
             {activeCount}
           </p>
-          <p className="text-[10.5px] font-medium uppercase tracking-[0.18em] text-[#C9C1B4]">
+          <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#91a0b7]">
             Active organizations
           </p>
         </DoubleBezel>
@@ -99,12 +98,12 @@ export function OrganizationsClient({ organizations }: { organizations: Organiza
         <DoubleBezel
           style={{ animationDelay: "110ms" }}
           className="animate-reveal sm:col-span-4"
-          innerClassName="flex flex-col justify-between gap-2 p-6"
+          innerClassName="flex flex-col gap-1.5 p-5"
         >
-          <p className="font-mono text-[32px] font-semibold tabular-nums text-[#161412]">
+          <p className="font-mono text-[28px] font-semibold tabular-nums text-[#f4f7fb]">
             {organizations.length}
           </p>
-          <p className="text-[10.5px] font-medium uppercase tracking-[0.18em] text-[#5F5950]">
+          <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#91a0b7]">
             Organization admins
           </p>
         </DoubleBezel>
@@ -112,42 +111,42 @@ export function OrganizationsClient({ organizations }: { organizations: Organiza
         <DoubleBezel
           style={{ animationDelay: "160ms" }}
           className="animate-reveal sm:col-span-3"
-          innerClassName="flex flex-col justify-between gap-2 p-6"
+          innerClassName="flex flex-col gap-1.5 p-5"
         >
-          <p className="font-mono text-[32px] font-semibold tabular-nums text-[#1B6B52]">
+          <p className="font-mono text-[28px] font-semibold tabular-nums text-[#32d583]">
             99.9%
           </p>
-          <p className="text-[10.5px] font-medium uppercase tracking-[0.18em] text-[#5F5950]">
+          <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#91a0b7]">
             Platform uptime
           </p>
         </DoubleBezel>
       </section>
 
-      <section className="flex flex-col gap-4">
+      <section className="flex flex-col gap-3.5">
         {organizations.map((org, idx) => (
           <DoubleBezel
             key={org.id}
             style={{ animationDelay: `${200 + idx * 55}ms` }}
             className="animate-reveal transition-transform duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] hover:-translate-y-0.5"
-            innerClassName="flex flex-wrap items-center gap-5 p-5 sm:p-6"
+            innerClassName="flex flex-wrap items-center gap-5 p-5"
           >
-            <div className="flex size-[48px] shrink-0 items-center justify-center rounded-full bg-[#161412] ring-1 ring-[#F5A524]/30">
+            <div className="flex size-[46px] shrink-0 items-center justify-center rounded-[14px] bg-[#2e200f] ring-1 ring-[#f5a524]/25">
               <img src={getOrgRowIcon(org.icon_key)} alt="" width={20} height={20} />
             </div>
 
-            <div className="flex w-full flex-col gap-1 sm:w-[255px]">
-              <p className="font-serif text-[21px] font-normal leading-tight text-[#161412]">
+            <div className="flex w-full flex-col gap-1 sm:w-[250px]">
+              <p className="text-[15px] font-semibold tracking-[-0.01em] text-[#f4f7fb]">
                 {org.name}
               </p>
-              <p className="text-[12px] font-normal text-[#5F5950]">{org.tagline}</p>
+              <p className="text-[11.5px] font-normal text-[#91a0b7]">{org.tagline}</p>
             </div>
 
             <div className="flex min-w-[190px] flex-1 flex-col gap-1">
-              <p className="text-[9.5px] font-semibold uppercase tracking-[0.2em] text-[#8B8378]">
+              <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-[#607089]">
                 Admin
               </p>
-              <p className="text-[13px] font-medium text-[#161412]">{org.admin_name}</p>
-              <p className="font-mono text-[11px] text-[#5F5950]">{org.admin_email}</p>
+              <p className="text-[12.5px] font-medium text-[#f4f7fb]">{org.admin_name}</p>
+              <p className="font-mono text-[10.5px] text-[#91a0b7]">{org.admin_email}</p>
             </div>
 
             <button
@@ -157,8 +156,8 @@ export function OrganizationsClient({ organizations }: { organizations: Organiza
               title="Click to toggle organization status"
               className={`cursor-pointer rounded-full px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] transition-all duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] hover:opacity-85 active:scale-[0.97] ${
                 org.status === "ACTIVE"
-                  ? "bg-[#E7F3EE] text-[#1B6B52] ring-1 ring-[#1B6B52]/20"
-                  : "bg-[#EAE3D5] text-[#5F5950] ring-1 ring-[#161412]/[0.08]"
+                  ? "bg-[#0f2f25] text-[#32d583] ring-1 ring-[#32d583]/25"
+                  : "bg-[#132138] text-[#91a0b7] ring-1 ring-white/[0.08]"
               }`}
             >
               {org.status}
@@ -181,20 +180,20 @@ export function OrganizationsClient({ organizations }: { organizations: Organiza
         <form action={handleCreate} className="flex flex-col gap-3.5">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <label className="flex flex-col gap-1.5">
-              <span className="text-[11px] font-medium text-[#5F5950]">Organization name</span>
+              <span className="text-[11px] font-medium text-[#91a0b7]">Organization name</span>
               <input
                 name="name"
                 required
                 placeholder="Logistics Express"
-                className="h-[42px] rounded-[12px] bg-[#F5F1E8] px-3 text-[13px] text-[#161412] ring-1 ring-[#161412]/[0.1] focus:bg-[#FFFDF9] focus:ring-[#B86B11] focus:outline-none"
+                className="h-[42px] rounded-[12px] bg-[#050a14] px-3 text-[13px] text-[#f4f7fb] ring-1 ring-white/[0.08] focus:ring-[#f5a524]/60 focus:outline-none"
               />
             </label>
             <label className="flex flex-col gap-1.5">
-              <span className="text-[11px] font-medium text-[#5F5950]">Industry icon</span>
+              <span className="text-[11px] font-medium text-[#91a0b7]">Industry icon</span>
               <select
                 name="icon_key"
                 defaultValue="building"
-                className="h-[42px] rounded-[12px] bg-[#F5F1E8] px-3 text-[13px] text-[#161412] ring-1 ring-[#161412]/[0.1] focus:bg-[#FFFDF9] focus:ring-[#B86B11] focus:outline-none"
+                className="h-[42px] rounded-[12px] bg-[#050a14] px-3 text-[13px] text-[#f4f7fb] ring-1 ring-white/[0.08] focus:ring-[#f5a524]/60 focus:outline-none"
               >
                 <option value="building">Enterprise</option>
                 <option value="factory">Manufacturing</option>
@@ -205,72 +204,72 @@ export function OrganizationsClient({ organizations }: { organizations: Organiza
           </div>
 
           <label className="flex flex-col gap-1.5">
-            <span className="text-[11px] font-medium text-[#5F5950]">Tagline / sector</span>
+            <span className="text-[11px] font-medium text-[#91a0b7]">Tagline / sector</span>
             <input
               name="tagline"
               required
               placeholder="Regional cold-chain distribution"
-              className="h-[42px] rounded-[12px] bg-[#F5F1E8] px-3 text-[13px] text-[#161412] ring-1 ring-[#161412]/[0.1] focus:bg-[#FFFDF9] focus:ring-[#B86B11] focus:outline-none"
+              className="h-[42px] rounded-[12px] bg-[#050a14] px-3 text-[13px] text-[#f4f7fb] ring-1 ring-white/[0.08] focus:ring-[#f5a524]/60 focus:outline-none"
             />
           </label>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <label className="flex flex-col gap-1.5">
-              <span className="text-[11px] font-medium text-[#5F5950]">Admin name</span>
+              <span className="text-[11px] font-medium text-[#91a0b7]">Admin name</span>
               <input
                 name="admin_name"
                 required
                 placeholder="Elena Cruz"
-                className="h-[42px] rounded-[12px] bg-[#F5F1E8] px-3 text-[13px] text-[#161412] ring-1 ring-[#161412]/[0.1] focus:bg-[#FFFDF9] focus:ring-[#B86B11] focus:outline-none"
+                className="h-[42px] rounded-[12px] bg-[#050a14] px-3 text-[13px] text-[#f4f7fb] ring-1 ring-white/[0.08] focus:ring-[#f5a524]/60 focus:outline-none"
               />
             </label>
             <label className="flex flex-col gap-1.5">
-              <span className="text-[11px] font-medium text-[#5F5950]">Admin email</span>
+              <span className="text-[11px] font-medium text-[#91a0b7]">Admin email</span>
               <input
                 name="admin_email"
                 type="email"
                 required
                 placeholder="elena@logistics.io"
-                className="h-[42px] rounded-[12px] bg-[#F5F1E8] px-3 text-[13px] text-[#161412] ring-1 ring-[#161412]/[0.1] focus:bg-[#FFFDF9] focus:ring-[#B86B11] focus:outline-none"
+                className="h-[42px] rounded-[12px] bg-[#050a14] px-3 text-[13px] text-[#f4f7fb] ring-1 ring-white/[0.08] focus:ring-[#f5a524]/60 focus:outline-none"
               />
             </label>
           </div>
 
           <div className="grid grid-cols-3 gap-3">
             <label className="flex flex-col gap-1.5">
-              <span className="text-[11px] font-medium text-[#5F5950]">Revenue ($)</span>
+              <span className="text-[11px] font-medium text-[#91a0b7]">Revenue ($)</span>
               <input
                 name="revenue_dollars"
                 type="number"
                 min={0}
                 defaultValue={540000}
-                className="h-[42px] rounded-[12px] bg-[#F5F1E8] px-3 font-mono text-[13px] text-[#161412] ring-1 ring-[#161412]/[0.1] focus:bg-[#FFFDF9] focus:ring-[#B86B11] focus:outline-none"
+                className="h-[42px] rounded-[12px] bg-[#050a14] px-3 font-mono text-[13px] text-[#f4f7fb] ring-1 ring-white/[0.08] focus:ring-[#f5a524]/60 focus:outline-none"
               />
             </label>
             <label className="flex flex-col gap-1.5">
-              <span className="text-[11px] font-medium text-[#5F5950]">Customers</span>
+              <span className="text-[11px] font-medium text-[#91a0b7]">Customers</span>
               <input
                 name="customers_count"
                 type="number"
                 min={0}
                 defaultValue={64}
-                className="h-[42px] rounded-[12px] bg-[#F5F1E8] px-3 font-mono text-[13px] text-[#161412] ring-1 ring-[#161412]/[0.1] focus:bg-[#FFFDF9] focus:ring-[#B86B11] focus:outline-none"
+                className="h-[42px] rounded-[12px] bg-[#050a14] px-3 font-mono text-[13px] text-[#f4f7fb] ring-1 ring-white/[0.08] focus:ring-[#f5a524]/60 focus:outline-none"
               />
             </label>
             <label className="flex flex-col gap-1.5">
-              <span className="text-[11px] font-medium text-[#5F5950]">Closed deals</span>
+              <span className="text-[11px] font-medium text-[#91a0b7]">Closed deals</span>
               <input
                 name="closed_deals_count"
                 type="number"
                 min={0}
                 defaultValue={18}
-                className="h-[42px] rounded-[12px] bg-[#F5F1E8] px-3 font-mono text-[13px] text-[#161412] ring-1 ring-[#161412]/[0.1] focus:bg-[#FFFDF9] focus:ring-[#B86B11] focus:outline-none"
+                className="h-[42px] rounded-[12px] bg-[#050a14] px-3 font-mono text-[13px] text-[#f4f7fb] ring-1 ring-white/[0.08] focus:ring-[#f5a524]/60 focus:outline-none"
               />
             </label>
           </div>
 
           {error && (
-            <p className="rounded-[12px] bg-red-50 px-3 py-2 text-[12px] text-red-800 ring-1 ring-red-300">
+            <p className="rounded-[12px] bg-red-500/10 px-3 py-2 text-[12px] text-red-300 ring-1 ring-red-500/30">
               {error}
             </p>
           )}
@@ -279,7 +278,7 @@ export function OrganizationsClient({ organizations }: { organizations: Organiza
             <button
               type="button"
               onClick={() => setModalOpen(false)}
-              className="cursor-pointer rounded-full bg-[#F2ECE0] px-4 py-2 text-[12px] font-medium text-[#161412] ring-1 ring-[#161412]/[0.1] transition-colors hover:bg-[#EAE3D5]"
+              className="cursor-pointer rounded-full bg-white/[0.05] px-4 py-2 text-[12px] font-semibold text-[#f4f7fb] ring-1 ring-white/[0.08] transition-colors hover:bg-white/[0.09]"
             >
               Cancel
             </button>

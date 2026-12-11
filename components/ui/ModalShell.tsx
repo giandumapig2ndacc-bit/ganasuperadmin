@@ -17,7 +17,7 @@ export function ModalShell({
   onClose,
   eyebrow,
   title,
-  maxWidthClass = "max-w-[460px]",
+  maxWidthClass = "max-w-[440px]",
   children,
 }: ModalShellProps) {
   useEffect(() => {
@@ -33,26 +33,24 @@ export function ModalShell({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#161412]/35 p-4 backdrop-blur-2xl"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#050a14]/80 p-4 backdrop-blur-2xl"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <DoubleBezel className={`animate-reveal w-full ${maxWidthClass}`} innerClassName="p-7 sm:p-8">
-        <div className="mb-6 flex items-start justify-between gap-4">
+      <DoubleBezel className={`animate-reveal w-full ${maxWidthClass}`} innerClassName="p-6 sm:p-7">
+        <div className="mb-5 flex items-center justify-between">
           <div>
-            <span className="inline-block rounded-full bg-[#F2ECE0] px-2.5 py-0.5 text-[10px] font-medium uppercase tracking-[0.2em] text-[#B86B11] ring-1 ring-[#161412]/[0.08]">
+            <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#f5a524]">
               {eyebrow}
             </span>
-            <h2 className="mt-2 font-serif text-[26px] font-normal leading-tight tracking-[-0.02em] text-[#161412]">
-              {title}
-            </h2>
+            <h2 className="text-[19px] font-semibold text-[#f4f7fb]">{title}</h2>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close modal"
-            className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#F2ECE0] text-[#5F5950] ring-1 ring-[#161412]/[0.1] transition-colors hover:bg-[#161412] hover:text-[#F5F1E8]"
+            className="flex size-8 cursor-pointer items-center justify-center rounded-full bg-white/[0.05] text-[#91a0b7] ring-1 ring-white/[0.08] transition-colors hover:text-[#f4f7fb]"
           >
             ✕
           </button>

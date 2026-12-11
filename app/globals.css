@@ -1,35 +1,39 @@
 @import "tailwindcss";
 
 :root {
-  --bg-limestone: #f5f1e8;
-  --bg-paper: #fffdf9;
-  --bg-recessed: #ede7da;
-  --bg-espresso: #161412;
-  --accent-copper: #b86b11;
-  --accent-sage: #1b6b52;
-  --accent-cobalt: #2b4c7e;
-  --text-ink: #161412;
-  --text-muted: #5f5950;
-  --text-subtle: #8b8378;
+  --bg-obsidian: #050a14;
+  --bg-bezel-outer: rgba(255, 255, 255, 0.03);
+  --bg-bezel-inner: #0a1322;
+  --bg-elevated: #0f1b30;
+  --bg-track: #132138;
+  --bg-amber-soft: #2e200f;
+  --bg-green-soft: #0f2f25;
+  --hairline: rgba(255, 255, 255, 0.08);
+  --accent-amber: #f5a524;
+  --accent-orange: #f97316;
+  --accent-blue: #60a5fa;
+  --accent-green: #32d583;
+  --text-primary: #f4f7fb;
+  --text-secondary: #91a0b7;
+  --text-muted: #607089;
   --ease-spring: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 @theme inline {
-  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
-  --font-serif: var(--font-newsreader), Georgia, serif;
 }
 
 body {
-  background-color: var(--bg-limestone);
-  color: var(--text-ink);
-  font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  background-color: var(--bg-obsidian);
+  color: var(--text-primary);
+  font-family: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
 }
 
 @keyframes revealUp {
   from {
     opacity: 0;
-    transform: translate3d(0, 18px, 0) scale(0.992);
+    transform: translate3d(0, 16px, 0) scale(0.99);
   }
   to {
     opacity: 1;
@@ -47,18 +51,18 @@ body {
 }
 
 .animate-reveal {
-  animation: revealUp 760ms var(--ease-spring) both;
+  animation: revealUp 720ms var(--ease-spring) both;
 }
 
 .animate-bar {
   transform-origin: left center;
-  animation: barScaleIn 860ms var(--ease-spring) both;
+  animation: barScaleIn 820ms var(--ease-spring) both;
 }
 
-/* Fixed non-scrolling subtle paper grain */
-.bg-paper-grain {
-  background-image: radial-gradient(rgba(22, 20, 18, 0.45) 0.5px, transparent 0.5px);
-  background-size: 20px 20px;
+/* Fixed non-scrolling subtle film grain overlay */
+.bg-grain-fixed {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.5) 0.5px, transparent 0.5px);
+  background-size: 24px 24px;
 }
 
 @media (prefers-reduced-motion: reduce) {

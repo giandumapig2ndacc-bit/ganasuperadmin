@@ -4,7 +4,7 @@ interface DoubleBezelProps {
   children: ReactNode;
   className?: string;
   innerClassName?: string;
-  tone?: "paper" | "espresso" | "amber";
+  tone?: "default" | "amber";
   style?: CSSProperties;
 }
 
@@ -12,26 +12,22 @@ export function DoubleBezel({
   children,
   className = "",
   innerClassName = "",
-  tone = "paper",
+  tone = "default",
   style,
 }: DoubleBezelProps) {
   const outerTone =
-    tone === "espresso"
-      ? "bg-[#161412]/[0.08] ring-1 ring-[#161412]/[0.14]"
-      : tone === "amber"
-      ? "bg-[#B86B11]/[0.1] ring-1 ring-[#B86B11]/25"
-      : "bg-[#161412]/[0.04] ring-1 ring-[#161412]/[0.08]";
+    tone === "amber"
+      ? "bg-[#f5a524]/[0.07] ring-1 ring-[#f5a524]/25"
+      : "bg-white/[0.03] ring-1 ring-white/[0.07]";
 
   const innerTone =
-    tone === "espresso"
-      ? "bg-[#161412] text-[#F5F1E8] shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_22px_50px_-24px_rgba(22,20,18,0.45)]"
-      : tone === "amber"
-      ? "bg-[#FFF8ED] text-[#161412] shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_18px_40px_-24px_rgba(184,107,17,0.22)]"
-      : "bg-[#FFFDF9] text-[#161412] shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_20px_45px_-28px_rgba(22,20,18,0.18)]";
+    tone === "amber"
+      ? "bg-[#1a140c]/95 shadow-[inset_0_1px_0_rgba(245,165,36,0.18)]"
+      : "bg-[#0a1322]/95 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]";
 
   return (
-    <div style={style} className={`rounded-[28px] p-[6px] ${outerTone} ${className}`}>
-      <div className={`h-full rounded-[22px] ${innerTone} ${innerClassName}`}>{children}</div>
+    <div style={style} className={`rounded-[24px] p-[5px] ${outerTone} ${className}`}>
+      <div className={`h-full rounded-[19px] ${innerTone} ${innerClassName}`}>{children}</div>
     </div>
   );
 }
