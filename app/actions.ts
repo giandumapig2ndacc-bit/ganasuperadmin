@@ -2,8 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { parseCreateOrgInput } from "@/lib/routing";
 import { createClient } from "@/lib/supabase/server";
-import { slugify, type IconKey } from "@/lib/types";
 
 export interface ActionResult {
   ok: boolean;
@@ -26,34 +26,21 @@ export async function createOrganizationAction(formData: FormData): Promise<Acti
     return { ok: false, error: "Only Super Admins can create organizations." };
   }
 
-  const name = String(formData.get("name") ?? "").trim();
-  const tagline = String(formData.get("tagline") ?? "").trim();
-  const iconKey = String(formData.get("icon_key") ?? "building") as IconKey;
-  const adminName = String(formData.get("admin_name") ?? "").trim();
-  const adminEmail = String(formData.get("admin_email") ?? "").trim();
-  const revenueDollars = Number(formData.get("revenue_dollars") ?? 0);
-  const customersCount = Number(formData.get("customers_count") ?? 0);
-  const closedDealsCount = Number(formData.get("closed_deals_count") ?? 0);
+  const parsed = parseCreateOrgInput(formData);
+  if (!parsed.ok) return parsed;
 
-  if (!name || !tagline || !adminName || !adminEmail) {
-    return { ok: false, error: "Please fill in all required organization fields." };
-  }
-
-  const slug = slugify(name);
-  if (!slug) {
-    return { ok: false, error: "Organization name must contain valid characters." };
-  }
-
-  const accentMap: Record<IconKey, string> = {
-    factory: "#f97316",
-    wrench: "#60a5fa",
-    car: "#f5a524",
-    building: "#32d583",
-  };
-
-  const revenueCents = Math.max(0, Math.round((Number.isFinite(revenueDollars) ? revenueDollars : 0) * 100));
-  const customers = Math.max(0, Math.round(Number.isFinite(customersCount) ? customersCount : 0));
-  const closedDeals = Math.max(0, Math.round(Number.isFinite(closedDealsCount) ? closedDealsCount : 0));
+  const {
+    slug,
+    name,
+    tagline,
+    iconKey,
+    accentColor,
+    adminName,
+    adminEmail,
+    revenueCents,
+    customersCount,
+    closedDealsCount,
+  } = parsed.data;
 
   const { data: org, error } = await supabase
     .from("organizations")
@@ -61,49 +48,70 @@ export async function createOrganizationAction(formData: FormData): Promise<Acti
       slug,
       name,
       tagline,
-      icon_key: ["factory", "wrench", "car", "building"].includes(iconKey) ? iconKey : "building",
-      accent_color: accentMap[iconKey] ?? "#f5a524",
+      icon_key: iconKey,
+      accent_color: accentColor,
       status: "ACTIVE",
       admin_name: adminName,
       admin_email: adminEmail,
       revenue_cents: revenueCents,
-      customers_count: customers,
-      closed_deals_count: closedDeals,
+      customers_count: customersCount,
+      closed_deals_count: closedDealsCount,
       dashboard_title: `${name} Dashboard`,
       dashboard_subtitle: `${tagline} • Operational & commercial performance`,
       table_title: "Recent operations",
       table_columns: ["Reference", "Customer", "Item", "Owner", "Status"],
       kpis: [
         { label: "Active orders", value: "12", detail: "Updated just now", icon: "boxes" },
-        { label: "Customers", value: String(customers), detail: "Active accounts", icon: "warehouse" },
-        { label: "Closed deals", value: String(closedDeals), detail: "This month", icon: "gauge" },
+        { label: "Customers", value: String(customersCount), detail: "Active accounts", icon: "warehouse" },
+        { label: "Closed deals", value: String(closedDealsCount), detail: "This month", icon: "gauge" },
         { label: "SLA health", value: "99.5%", detail: "All systems normal", icon: "shield-check" },
       ],
       summary_panels: [
         { title: "Operations overview", body: `${name} workspace initialized under ${adminName}.` },
-        { title: "Commercial summary", body: `${customers} active customers • ${closedDeals} closed deals tracked.` },
+        {
+          title: "Commercial summary",
+          body: `${customersCount} active customers • ${closedDealsCount} closed deals tracked.`,
+        },
       ],
     })
-    .select("id, slug")
+    .select("id")
     .single();
 
   if (error || !org) {
+    if (error?.code === "23505") {
+      return { ok: false, error: "An organization with a similar name already exists." };
+    }
     return { ok: false, error: error?.message ?? "Failed to create organization." };
   }
 
-  await supabase.from("pipeline_stages").insert([
+  const { error: stageError } = await supabase.from("pipeline_stages").insert([
     { organization_id: org.id, stage_name: "Lead", count: 24, color: "#f5a524", sort_order: 1 },
     { organization_id: org.id, stage_name: "Contacted", count: 16, color: "#f5a524", sort_order: 2 },
     { organization_id: org.id, stage_name: "Negotiation", count: 9, color: "#f5a524", sort_order: 3 },
-    { organization_id: org.id, stage_name: "Closed Deal", count: closedDeals || 4, color: "#32d583", sort_order: 4 },
+    {
+      organization_id: org.id,
+      stage_name: "Closed Deal",
+      count: closedDealsCount || 4,
+      color: "#32d583",
+      sort_order: 4,
+    },
   ]);
 
-  await supabase.from("activity_logs").insert({
+  if (stageError) {
+    await supabase.from("organizations").delete().eq("id", org.id);
+    return { ok: false, error: "Failed to initialize pipeline stages; changes rolled back." };
+  }
+
+  const { error: logError } = await supabase.from("activity_logs").insert({
     organization_id: org.id,
     message: `${name} onboarded by Super Admin`,
     indicator_color: "#f5a524",
     time_label: "Just now",
   });
+
+  if (logError) {
+    return { ok: false, error: logError.message };
+  }
 
   revalidatePath("/dashboard");
   revalidatePath("/organizations");
@@ -111,14 +119,30 @@ export async function createOrganizationAction(formData: FormData): Promise<Acti
   return { ok: true };
 }
 
-export async function toggleOrganizationStatusAction(orgId: string, nextStatus: "ACTIVE" | "INACTIVE"): Promise<ActionResult> {
+export async function toggleOrganizationStatusAction(
+  orgId: string,
+  nextStatus: "ACTIVE" | "INACTIVE"
+): Promise<ActionResult> {
   const supabase = await createClient();
-  const { error } = await supabase
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user || user.app_metadata?.role !== "super_admin") {
+    return { ok: false, error: "Only Super Admins can change organization status." };
+  }
+
+  const { data, error } = await supabase
     .from("organizations")
     .update({ status: nextStatus })
-    .eq("id", orgId);
+    .eq("id", orgId)
+    .select("id");
 
   if (error) return { ok: false, error: error.message };
+  if (!data || data.length === 0) {
+    return { ok: false, error: "Organization not found or not permitted." };
+  }
+
   revalidatePath("/dashboard");
   revalidatePath("/organizations");
   return { ok: true };
@@ -126,6 +150,11 @@ export async function toggleOrganizationStatusAction(orgId: string, nextStatus: 
 
 export async function createProductAction(formData: FormData): Promise<ActionResult> {
   const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { ok: false, error: "Authentication required." };
+
   const organizationId = String(formData.get("organization_id") ?? "").trim();
   const name = String(formData.get("name") ?? "").trim();
   const category = String(formData.get("category") ?? "").trim();
@@ -151,24 +180,42 @@ export async function createProductAction(formData: FormData): Promise<ActionRes
   return { ok: true };
 }
 
-export async function updateProductAvailabilityAction(productId: string, availability: string): Promise<ActionResult> {
+export async function updateProductAvailabilityAction(
+  productId: string,
+  availability: string
+): Promise<ActionResult> {
   const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { ok: false, error: "Authentication required." };
+
   const clean = availability.trim();
   if (!clean) return { ok: false, error: "Availability cannot be empty." };
 
   const today = new Date().toLocaleDateString("en-US", { month: "short", day: "numeric" });
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from("products")
     .update({ availability: clean, updated_label: today })
-    .eq("id", productId);
+    .eq("id", productId)
+    .select("id");
 
   if (error) return { ok: false, error: error.message };
+  if (!data || data.length === 0) {
+    return { ok: false, error: "Product not found or not permitted." };
+  }
+
   revalidatePath("/products");
   return { ok: true };
 }
 
 export async function createOrgRecordAction(formData: FormData): Promise<ActionResult> {
   const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { ok: false, error: "Authentication required." };
+
   const organizationId = String(formData.get("organization_id") ?? "").trim();
   const slug = String(formData.get("slug") ?? "").trim();
   const referenceCode = String(formData.get("reference_code") ?? "").trim();
@@ -200,7 +247,7 @@ export async function createOrgRecordAction(formData: FormData): Promise<ActionR
     time_label: "Just now",
   });
 
-  revalidatePath(`/orgs/${slug}`);
+  if (slug) revalidatePath(`/orgs/${slug}`);
   revalidatePath("/dashboard");
   return { ok: true };
 }
@@ -211,16 +258,26 @@ export async function updateOrgRecordStatusAction(
   slug: string
 ): Promise<ActionResult> {
   const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { ok: false, error: "Authentication required." };
+
   const clean = status.trim();
   if (!clean) return { ok: false, error: "Status cannot be empty." };
 
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from("org_records")
     .update({ status: clean })
-    .eq("id", recordId);
+    .eq("id", recordId)
+    .select("id");
 
   if (error) return { ok: false, error: error.message };
-  revalidatePath(`/orgs/${slug}`);
+  if (!data || data.length === 0) {
+    return { ok: false, error: "Record not found or not permitted." };
+  }
+
+  if (slug) revalidatePath(`/orgs/${slug}`);
   return { ok: true };
 }
 
@@ -230,13 +287,23 @@ export async function updatePipelineStageAction(
   slug: string
 ): Promise<ActionResult> {
   const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { ok: false, error: "Authentication required." };
+
   const nextCount = Math.max(0, Math.round(count));
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from("pipeline_stages")
     .update({ count: nextCount })
-    .eq("id", stageId);
+    .eq("id", stageId)
+    .select("id");
 
   if (error) return { ok: false, error: error.message };
-  revalidatePath(`/orgs/${slug}`);
+  if (!data || data.length === 0) {
+    return { ok: false, error: "Pipeline stage not found or not permitted." };
+  }
+
+  if (slug) revalidatePath(`/orgs/${slug}`);
   return { ok: true };
 }

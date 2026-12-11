@@ -1,7 +1,19 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { isSuperAdminRoute, resolveRouteRedirect } from "@/lib/routing";
 
-const SUPER_ADMIN_ROUTES = ["/dashboard", "/organizations", "/products"];
+async function getOrgSlug(
+  supabase: ReturnType<typeof createServerClient>,
+  userId: string
+): Promise<string | null> {
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("organizations(slug)")
+    .eq("id", userId)
+    .single();
+  const orgData = profile?.organizations as unknown as { slug: string } | null;
+  return orgData?.slug ?? null;
+}
 
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
@@ -30,41 +42,24 @@ export async function proxy(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   const pathname = request.nextUrl.pathname;
-  const isLoginPage = pathname === "/login";
-  const isProtected =
-    SUPER_ADMIN_ROUTES.some((r) => pathname.startsWith(r)) || pathname.startsWith("/orgs");
+  const role = (user?.app_metadata?.role as string | undefined) ?? "org_admin";
 
-  if (!user && isProtected) {
-    return NextResponse.redirect(new URL("/login", request.url));
-  }
+  const needsOrgSlug =
+    Boolean(user) &&
+    role !== "super_admin" &&
+    (pathname === "/login" || pathname === "/" || isSuperAdminRoute(pathname));
 
-  if (user) {
-    const role = (user.app_metadata?.role as string | undefined) ?? "org_admin";
+  const orgSlug = user && needsOrgSlug ? await getOrgSlug(supabase, user.id) : null;
 
-    if (isLoginPage || pathname === "/") {
-      if (role === "super_admin") {
-        return NextResponse.redirect(new URL("/dashboard", request.url));
-      }
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("organizations(slug)")
-        .eq("id", user.id)
-        .single();
-      const orgData = profile?.organizations as unknown as { slug: string } | null;
-      const target = orgData?.slug ? `/orgs/${orgData.slug}` : "/login";
-      return NextResponse.redirect(new URL(target, request.url));
-    }
+  const target = resolveRouteRedirect({
+    pathname,
+    isAuthenticated: Boolean(user),
+    role,
+    orgSlug,
+  });
 
-    if (role !== "super_admin" && SUPER_ADMIN_ROUTES.some((r) => pathname.startsWith(r))) {
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("organizations(slug)")
-        .eq("id", user.id)
-        .single();
-      const orgData = profile?.organizations as unknown as { slug: string } | null;
-      const target = orgData?.slug ? `/orgs/${orgData.slug}` : "/login";
-      return NextResponse.redirect(new URL(target, request.url));
-    }
+  if (target) {
+    return NextResponse.redirect(new URL(target, request.url));
   }
 
   return response;

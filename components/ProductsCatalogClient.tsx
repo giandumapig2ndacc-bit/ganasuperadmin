@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
 import { createProductAction, updateProductAvailabilityAction } from "@/app/actions";
 import { DoubleBezel } from "@/components/ui/DoubleBezel";
+import { InlineEditPill } from "@/components/ui/InlineEditPill";
+import { ModalShell } from "@/components/ui/ModalShell";
 import { PillButton } from "@/components/ui/PillButton";
 import { useToast } from "@/components/ui/ToastProvider";
 import type { Organization, Product } from "@/lib/types";
@@ -16,20 +18,9 @@ export function ProductsCatalogClient({ products, organizations }: ProductsCatal
   const [search, setSearch] = useState("");
   const [orgFilter, setOrgFilter] = useState("ALL");
   const [modalOpen, setModalOpen] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [editingValue, setEditingValue] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   const { pushToast } = useToast();
-
-  useEffect(() => {
-    if (!modalOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setModalOpen(false);
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [modalOpen]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -58,10 +49,9 @@ export function ProductsCatalogClient({ products, organizations }: ProductsCatal
     });
   }
 
-  function handleSaveAvailability(productId: string) {
+  function handleSaveAvailability(productId: string, nextValue: string) {
     startTransition(async () => {
-      const res = await updateProductAvailabilityAction(productId, editingValue);
-      setEditingId(null);
+      const res = await updateProductAvailabilityAction(productId, nextValue);
       if (res.ok) {
         pushToast("Availability updated");
       } else {
@@ -177,35 +167,12 @@ export function ProductsCatalogClient({ products, organizations }: ProductsCatal
                     {item.unit_price_label}
                   </td>
                   <td className="px-4 py-3.5 text-[#91a0b7]">
-                    {editingId === item.id ? (
-                      <div className="flex items-center gap-1.5">
-                        <input
-                          value={editingValue}
-                          onChange={(e) => setEditingValue(e.target.value)}
-                          className="w-28 rounded-full bg-[#050a14] px-3 py-1 text-[12px] text-[#f4f7fb] ring-1 ring-[#f5a524]/60 focus:outline-none"
-                        />
-                        <button
-                          type="button"
-                          disabled={isPending}
-                          onClick={() => handleSaveAvailability(item.id)}
-                          className="cursor-pointer rounded-full bg-[#f5a524] px-2.5 py-1 text-[10px] font-bold text-[#07101f]"
-                        >
-                          Save
-                        </button>
-                      </div>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEditingId(item.id);
-                          setEditingValue(item.availability);
-                        }}
-                        title="Click to update availability"
-                        className="cursor-pointer rounded-full bg-white/[0.03] px-2.5 py-0.5 text-[11.5px] text-[#91a0b7] ring-1 ring-white/[0.06] transition-colors hover:text-[#f5a524] hover:ring-[#f5a524]/40"
-                      >
-                        {item.availability}
-                      </button>
-                    )}
+                    <InlineEditPill
+                      value={item.availability}
+                      disabled={isPending}
+                      ariaLabel={`Edit availability for ${item.name}`}
+                      onSave={(next) => handleSaveAvailability(item.id, next)}
+                    />
                   </td>
                   <td className="px-4 py-3.5 font-mono text-[11.5px] text-[#607089]">
                     {item.updated_label}
@@ -224,113 +191,90 @@ export function ProductsCatalogClient({ products, organizations }: ProductsCatal
         </div>
       </DoubleBezel>
 
-      {modalOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#050a14]/80 p-4 backdrop-blur-2xl"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setModalOpen(false);
-          }}
-        >
-          <DoubleBezel className="animate-reveal w-full max-w-[440px]" innerClassName="p-6">
-            <div className="mb-5 flex items-center justify-between">
-              <div>
-                <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#f5a524]">
-                  Catalog Item
-                </span>
-                <h2 className="text-[19px] font-semibold text-[#f4f7fb]">Add Product / Service</h2>
-              </div>
-              <button
-                type="button"
-                onClick={() => setModalOpen(false)}
-                aria-label="Close modal"
-                className="flex size-8 cursor-pointer items-center justify-center rounded-full bg-white/[0.05] text-[#91a0b7] ring-1 ring-white/[0.08] hover:text-[#f4f7fb]"
-              >
-                ✕
-              </button>
-            </div>
+      <ModalShell
+        open={modalOpen}
+        onClose={() => setModalOpen(false)}
+        eyebrow="Catalog Item"
+        title="Add Product / Service"
+      >
+        <form action={handleCreate} className="flex flex-col gap-3.5">
+          <label className="flex flex-col gap-1.5">
+            <span className="text-[11px] font-medium text-[#91a0b7]">Organization</span>
+            <select
+              name="organization_id"
+              required
+              defaultValue={organizations[0]?.id}
+              className="h-[42px] rounded-[12px] bg-[#050a14] px-3 text-[13px] text-[#f4f7fb] ring-1 ring-white/[0.08] focus:ring-[#f5a524]/60 focus:outline-none"
+            >
+              {organizations.map((org) => (
+                <option key={org.id} value={org.id}>
+                  {org.name}
+                </option>
+              ))}
+            </select>
+          </label>
 
-            <form action={handleCreate} className="flex flex-col gap-3.5">
-              <label className="flex flex-col gap-1.5">
-                <span className="text-[11px] font-medium text-[#91a0b7]">Organization</span>
-                <select
-                  name="organization_id"
-                  required
-                  defaultValue={organizations[0]?.id}
-                  className="h-[42px] rounded-[12px] bg-[#050a14] px-3 text-[13px] text-[#f4f7fb] ring-1 ring-white/[0.08] focus:ring-[#f5a524]/60 focus:outline-none"
-                >
-                  {organizations.map((org) => (
-                    <option key={org.id} value={org.id}>
-                      {org.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
+          <label className="flex flex-col gap-1.5">
+            <span className="text-[11px] font-medium text-[#91a0b7]">Product or service name</span>
+            <input
+              name="name"
+              required
+              placeholder="Toyota Corolla Cross"
+              className="h-[42px] rounded-[12px] bg-[#050a14] px-3 text-[13px] text-[#f4f7fb] ring-1 ring-white/[0.08] focus:ring-[#f5a524]/60 focus:outline-none"
+            />
+          </label>
 
-              <label className="flex flex-col gap-1.5">
-                <span className="text-[11px] font-medium text-[#91a0b7]">
-                  Product or service name
-                </span>
-                <input
-                  name="name"
-                  required
-                  placeholder="Toyota Corolla Cross"
-                  className="h-[42px] rounded-[12px] bg-[#050a14] px-3 text-[13px] text-[#f4f7fb] ring-1 ring-white/[0.08] focus:ring-[#f5a524]/60 focus:outline-none"
-                />
-              </label>
+          <div className="grid grid-cols-2 gap-3">
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[11px] font-medium text-[#91a0b7]">Category</span>
+              <input
+                name="category"
+                required
+                placeholder="Vehicle"
+                className="h-[42px] rounded-[12px] bg-[#050a14] px-3 text-[13px] text-[#f4f7fb] ring-1 ring-white/[0.08] focus:ring-[#f5a524]/60 focus:outline-none"
+              />
+            </label>
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[11px] font-medium text-[#91a0b7]">Unit price</span>
+              <input
+                name="unit_price_label"
+                required
+                placeholder="$28,900"
+                className="h-[42px] rounded-[12px] bg-[#050a14] px-3 font-mono text-[13px] text-[#f4f7fb] ring-1 ring-white/[0.08] focus:ring-[#f5a524]/60 focus:outline-none"
+              />
+            </label>
+          </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <label className="flex flex-col gap-1.5">
-                  <span className="text-[11px] font-medium text-[#91a0b7]">Category</span>
-                  <input
-                    name="category"
-                    required
-                    placeholder="Vehicle"
-                    className="h-[42px] rounded-[12px] bg-[#050a14] px-3 text-[13px] text-[#f4f7fb] ring-1 ring-white/[0.08] focus:ring-[#f5a524]/60 focus:outline-none"
-                  />
-                </label>
-                <label className="flex flex-col gap-1.5">
-                  <span className="text-[11px] font-medium text-[#91a0b7]">Unit price</span>
-                  <input
-                    name="unit_price_label"
-                    required
-                    placeholder="$28,900"
-                    className="h-[42px] rounded-[12px] bg-[#050a14] px-3 font-mono text-[13px] text-[#f4f7fb] ring-1 ring-white/[0.08] focus:ring-[#f5a524]/60 focus:outline-none"
-                  />
-                </label>
-              </div>
+          <label className="flex flex-col gap-1.5">
+            <span className="text-[11px] font-medium text-[#91a0b7]">Availability</span>
+            <input
+              name="availability"
+              required
+              placeholder="In stock"
+              className="h-[42px] rounded-[12px] bg-[#050a14] px-3 text-[13px] text-[#f4f7fb] ring-1 ring-white/[0.08] focus:ring-[#f5a524]/60 focus:outline-none"
+            />
+          </label>
 
-              <label className="flex flex-col gap-1.5">
-                <span className="text-[11px] font-medium text-[#91a0b7]">Availability</span>
-                <input
-                  name="availability"
-                  required
-                  placeholder="In stock"
-                  className="h-[42px] rounded-[12px] bg-[#050a14] px-3 text-[13px] text-[#f4f7fb] ring-1 ring-white/[0.08] focus:ring-[#f5a524]/60 focus:outline-none"
-                />
-              </label>
+          {error && (
+            <p className="rounded-[12px] bg-red-500/10 px-3 py-2 text-[12px] text-red-300 ring-1 ring-red-500/30">
+              {error}
+            </p>
+          )}
 
-              {error && (
-                <p className="rounded-[12px] bg-red-500/10 px-3 py-2 text-[12px] text-red-300 ring-1 ring-red-500/30">
-                  {error}
-                </p>
-              )}
-
-              <div className="mt-3 flex items-center justify-end gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => setModalOpen(false)}
-                  className="cursor-pointer rounded-full bg-white/[0.05] px-4 py-2 text-[12px] font-semibold text-[#f4f7fb] ring-1 ring-white/[0.08]"
-                >
-                  Cancel
-                </button>
-                <PillButton type="submit" disabled={isPending} icon="plus">
-                  {isPending ? "Saving..." : "Save Product"}
-                </PillButton>
-              </div>
-            </form>
-          </DoubleBezel>
-        </div>
-      )}
+          <div className="mt-3 flex items-center justify-end gap-2.5">
+            <button
+              type="button"
+              onClick={() => setModalOpen(false)}
+              className="cursor-pointer rounded-full bg-white/[0.05] px-4 py-2 text-[12px] font-semibold text-[#f4f7fb] ring-1 ring-white/[0.08]"
+            >
+              Cancel
+            </button>
+            <PillButton type="submit" disabled={isPending} icon="plus">
+              {isPending ? "Saving..." : "Save Product"}
+            </PillButton>
+          </div>
+        </form>
+      </ModalShell>
     </>
   );
 }

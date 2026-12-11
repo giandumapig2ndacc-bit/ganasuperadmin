@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { createOrganizationAction, toggleOrganizationStatusAction } from "@/app/actions";
 import { DoubleBezel } from "@/components/ui/DoubleBezel";
+import { ModalShell } from "@/components/ui/ModalShell";
 import { PillButton } from "@/components/ui/PillButton";
 import { useToast } from "@/components/ui/ToastProvider";
 import type { IconKey, Organization } from "@/lib/types";
@@ -25,15 +26,6 @@ export function OrganizationsClient({ organizations }: { organizations: Organiza
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   const { pushToast } = useToast();
-
-  useEffect(() => {
-    if (!modalOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setModalOpen(false);
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [modalOpen]);
 
   const activeCount = organizations.filter((o) => o.status === "ACTIVE").length;
 
@@ -178,144 +170,124 @@ export function OrganizationsClient({ organizations }: { organizations: Organiza
         ))}
       </section>
 
-      {modalOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#050a14]/80 p-4 backdrop-blur-2xl"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setModalOpen(false);
-          }}
-        >
-          <DoubleBezel className="animate-reveal w-full max-w-[490px]" innerClassName="p-6 sm:p-7">
-            <div className="mb-5 flex items-center justify-between">
-              <div>
-                <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#f5a524]">
-                  New Tenant
-                </span>
-                <h2 className="text-[19px] font-semibold text-[#f4f7fb]">Add Organization</h2>
-              </div>
-              <button
-                type="button"
-                onClick={() => setModalOpen(false)}
-                aria-label="Close modal"
-                className="flex size-8 cursor-pointer items-center justify-center rounded-full bg-white/[0.05] text-[#91a0b7] ring-1 ring-white/[0.08] transition-colors hover:text-[#f4f7fb]"
+      <ModalShell
+        open={modalOpen}
+        onClose={() => setModalOpen(false)}
+        eyebrow="New Tenant"
+        title="Add Organization"
+        maxWidthClass="max-w-[490px]"
+      >
+        <form action={handleCreate} className="flex flex-col gap-3.5">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[11px] font-medium text-[#91a0b7]">Organization name</span>
+              <input
+                name="name"
+                required
+                placeholder="Logistics Express"
+                className="h-[42px] rounded-[12px] bg-[#050a14] px-3 text-[13px] text-[#f4f7fb] ring-1 ring-white/[0.08] focus:ring-[#f5a524]/60 focus:outline-none"
+              />
+            </label>
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[11px] font-medium text-[#91a0b7]">Industry icon</span>
+              <select
+                name="icon_key"
+                defaultValue="building"
+                className="h-[42px] rounded-[12px] bg-[#050a14] px-3 text-[13px] text-[#f4f7fb] ring-1 ring-white/[0.08] focus:ring-[#f5a524]/60 focus:outline-none"
               >
-                ✕
-              </button>
-            </div>
+                <option value="building">Enterprise</option>
+                <option value="factory">Manufacturing</option>
+                <option value="wrench">Field Services</option>
+                <option value="car">Automotive</option>
+              </select>
+            </label>
+          </div>
 
-            <form action={handleCreate} className="flex flex-col gap-3.5">
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <label className="flex flex-col gap-1.5">
-                  <span className="text-[11px] font-medium text-[#91a0b7]">Organization name</span>
-                  <input
-                    name="name"
-                    required
-                    placeholder="Logistics Express"
-                    className="h-[42px] rounded-[12px] bg-[#050a14] px-3 text-[13px] text-[#f4f7fb] ring-1 ring-white/[0.08] focus:ring-[#f5a524]/60 focus:outline-none"
-                  />
-                </label>
-                <label className="flex flex-col gap-1.5">
-                  <span className="text-[11px] font-medium text-[#91a0b7]">Industry icon</span>
-                  <select
-                    name="icon_key"
-                    defaultValue="building"
-                    className="h-[42px] rounded-[12px] bg-[#050a14] px-3 text-[13px] text-[#f4f7fb] ring-1 ring-white/[0.08] focus:ring-[#f5a524]/60 focus:outline-none"
-                  >
-                    <option value="building">Enterprise</option>
-                    <option value="factory">Manufacturing</option>
-                    <option value="wrench">Field Services</option>
-                    <option value="car">Automotive</option>
-                  </select>
-                </label>
-              </div>
+          <label className="flex flex-col gap-1.5">
+            <span className="text-[11px] font-medium text-[#91a0b7]">Tagline / sector</span>
+            <input
+              name="tagline"
+              required
+              placeholder="Regional cold-chain distribution"
+              className="h-[42px] rounded-[12px] bg-[#050a14] px-3 text-[13px] text-[#f4f7fb] ring-1 ring-white/[0.08] focus:ring-[#f5a524]/60 focus:outline-none"
+            />
+          </label>
 
-              <label className="flex flex-col gap-1.5">
-                <span className="text-[11px] font-medium text-[#91a0b7]">Tagline / sector</span>
-                <input
-                  name="tagline"
-                  required
-                  placeholder="Regional cold-chain distribution"
-                  className="h-[42px] rounded-[12px] bg-[#050a14] px-3 text-[13px] text-[#f4f7fb] ring-1 ring-white/[0.08] focus:ring-[#f5a524]/60 focus:outline-none"
-                />
-              </label>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[11px] font-medium text-[#91a0b7]">Admin name</span>
+              <input
+                name="admin_name"
+                required
+                placeholder="Elena Cruz"
+                className="h-[42px] rounded-[12px] bg-[#050a14] px-3 text-[13px] text-[#f4f7fb] ring-1 ring-white/[0.08] focus:ring-[#f5a524]/60 focus:outline-none"
+              />
+            </label>
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[11px] font-medium text-[#91a0b7]">Admin email</span>
+              <input
+                name="admin_email"
+                type="email"
+                required
+                placeholder="elena@logistics.io"
+                className="h-[42px] rounded-[12px] bg-[#050a14] px-3 text-[13px] text-[#f4f7fb] ring-1 ring-white/[0.08] focus:ring-[#f5a524]/60 focus:outline-none"
+              />
+            </label>
+          </div>
 
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <label className="flex flex-col gap-1.5">
-                  <span className="text-[11px] font-medium text-[#91a0b7]">Admin name</span>
-                  <input
-                    name="admin_name"
-                    required
-                    placeholder="Elena Cruz"
-                    className="h-[42px] rounded-[12px] bg-[#050a14] px-3 text-[13px] text-[#f4f7fb] ring-1 ring-white/[0.08] focus:ring-[#f5a524]/60 focus:outline-none"
-                  />
-                </label>
-                <label className="flex flex-col gap-1.5">
-                  <span className="text-[11px] font-medium text-[#91a0b7]">Admin email</span>
-                  <input
-                    name="admin_email"
-                    type="email"
-                    required
-                    placeholder="elena@logistics.io"
-                    className="h-[42px] rounded-[12px] bg-[#050a14] px-3 text-[13px] text-[#f4f7fb] ring-1 ring-white/[0.08] focus:ring-[#f5a524]/60 focus:outline-none"
-                  />
-                </label>
-              </div>
+          <div className="grid grid-cols-3 gap-3">
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[11px] font-medium text-[#91a0b7]">Revenue ($)</span>
+              <input
+                name="revenue_dollars"
+                type="number"
+                min={0}
+                defaultValue={540000}
+                className="h-[42px] rounded-[12px] bg-[#050a14] px-3 font-mono text-[13px] text-[#f4f7fb] ring-1 ring-white/[0.08] focus:ring-[#f5a524]/60 focus:outline-none"
+              />
+            </label>
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[11px] font-medium text-[#91a0b7]">Customers</span>
+              <input
+                name="customers_count"
+                type="number"
+                min={0}
+                defaultValue={64}
+                className="h-[42px] rounded-[12px] bg-[#050a14] px-3 font-mono text-[13px] text-[#f4f7fb] ring-1 ring-white/[0.08] focus:ring-[#f5a524]/60 focus:outline-none"
+              />
+            </label>
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[11px] font-medium text-[#91a0b7]">Closed deals</span>
+              <input
+                name="closed_deals_count"
+                type="number"
+                min={0}
+                defaultValue={18}
+                className="h-[42px] rounded-[12px] bg-[#050a14] px-3 font-mono text-[13px] text-[#f4f7fb] ring-1 ring-white/[0.08] focus:ring-[#f5a524]/60 focus:outline-none"
+              />
+            </label>
+          </div>
 
-              <div className="grid grid-cols-3 gap-3">
-                <label className="flex flex-col gap-1.5">
-                  <span className="text-[11px] font-medium text-[#91a0b7]">Revenue ($)</span>
-                  <input
-                    name="revenue_dollars"
-                    type="number"
-                    min={0}
-                    defaultValue={540000}
-                    className="h-[42px] rounded-[12px] bg-[#050a14] px-3 font-mono text-[13px] text-[#f4f7fb] ring-1 ring-white/[0.08] focus:ring-[#f5a524]/60 focus:outline-none"
-                  />
-                </label>
-                <label className="flex flex-col gap-1.5">
-                  <span className="text-[11px] font-medium text-[#91a0b7]">Customers</span>
-                  <input
-                    name="customers_count"
-                    type="number"
-                    min={0}
-                    defaultValue={64}
-                    className="h-[42px] rounded-[12px] bg-[#050a14] px-3 font-mono text-[13px] text-[#f4f7fb] ring-1 ring-white/[0.08] focus:ring-[#f5a524]/60 focus:outline-none"
-                  />
-                </label>
-                <label className="flex flex-col gap-1.5">
-                  <span className="text-[11px] font-medium text-[#91a0b7]">Closed deals</span>
-                  <input
-                    name="closed_deals_count"
-                    type="number"
-                    min={0}
-                    defaultValue={18}
-                    className="h-[42px] rounded-[12px] bg-[#050a14] px-3 font-mono text-[13px] text-[#f4f7fb] ring-1 ring-white/[0.08] focus:ring-[#f5a524]/60 focus:outline-none"
-                  />
-                </label>
-              </div>
+          {error && (
+            <p className="rounded-[12px] bg-red-500/10 px-3 py-2 text-[12px] text-red-300 ring-1 ring-red-500/30">
+              {error}
+            </p>
+          )}
 
-              {error && (
-                <p className="rounded-[12px] bg-red-500/10 px-3 py-2 text-[12px] text-red-300 ring-1 ring-red-500/30">
-                  {error}
-                </p>
-              )}
-
-              <div className="mt-3 flex items-center justify-end gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => setModalOpen(false)}
-                  className="cursor-pointer rounded-full bg-white/[0.05] px-4 py-2 text-[12px] font-semibold text-[#f4f7fb] ring-1 ring-white/[0.08] transition-colors hover:bg-white/[0.09]"
-                >
-                  Cancel
-                </button>
-                <PillButton type="submit" disabled={isPending} icon="plus">
-                  {isPending ? "Creating..." : "Create Organization"}
-                </PillButton>
-              </div>
-            </form>
-          </DoubleBezel>
-        </div>
-      )}
+          <div className="mt-3 flex items-center justify-end gap-2.5">
+            <button
+              type="button"
+              onClick={() => setModalOpen(false)}
+              className="cursor-pointer rounded-full bg-white/[0.05] px-4 py-2 text-[12px] font-semibold text-[#f4f7fb] ring-1 ring-white/[0.08] transition-colors hover:bg-white/[0.09]"
+            >
+              Cancel
+            </button>
+            <PillButton type="submit" disabled={isPending} icon="plus">
+              {isPending ? "Creating..." : "Create Organization"}
+            </PillButton>
+          </div>
+        </form>
+      </ModalShell>
     </>
   );
 }

@@ -58,9 +58,14 @@ export default function LoginPage() {
   return (
     <div className="relative flex min-h-[100dvh] w-full flex-col overflow-hidden bg-[#050a14] lg:flex-row">
       {/* Fixed Ambient Radial Glow + Subtle Grain */}
-      <div aria-hidden="true" className="pointer-events-none fixed inset-0">
-        <div className="absolute -left-24 top-1/4 size-[540px] rounded-full bg-[#f5a524]/[0.07] blur-[140px]" />
-        <div className="absolute -bottom-24 right-1/4 size-[480px] rounded-full bg-[#60a5fa]/[0.06] blur-[140px]" />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0"
+        style={{
+          background:
+            "radial-gradient(circle at 12% 40%, rgba(245,165,36,0.07), transparent 42%), radial-gradient(circle at 75% 88%, rgba(96,165,250,0.06), transparent 40%)",
+        }}
+      >
         <div className="bg-grain-fixed absolute inset-0 opacity-[0.025]" />
       </div>
 

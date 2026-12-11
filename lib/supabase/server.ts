@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { cache } from "react";
 import type { Organization, Profile } from "@/lib/types";
 
 export async function createClient() {
@@ -28,7 +29,8 @@ export async function createClient() {
   );
 }
 
-export async function requireWorkspaceContext() {
+// Per-request memoization prevents duplicate auth/org queries between WorkspaceLayout and child pages.
+export const requireWorkspaceContext = cache(async () => {
   const supabase = await createClient();
   const {
     data: { user },
@@ -59,4 +61,4 @@ export async function requireWorkspaceContext() {
     profile,
     organizations: (orgs ?? []) as Organization[],
   };
-}
+});

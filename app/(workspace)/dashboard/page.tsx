@@ -39,7 +39,12 @@ export default async function SuperAdminDashboardPage() {
           Super Admin Dashboard
         </h1>
         <p className="text-[14px] font-normal text-[#91a0b7]">
-          Cross-organization performance • Updated 8 minutes ago
+          Cross-organization performance •{" "}
+          {activityLogs[0]?.time_label === "Just now"
+            ? "Updated just now"
+            : activityLogs[0]?.time_label
+            ? `Last activity ${activityLogs[0].time_label} ago`
+            : "Live"}
         </p>
       </header>
 

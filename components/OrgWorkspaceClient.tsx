@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import {
   createOrgRecordAction,
   updateOrgRecordStatusAction,
@@ -8,6 +8,8 @@ import {
 } from "@/app/actions";
 import { KpiCard } from "@/components/KpiCard";
 import { DoubleBezel } from "@/components/ui/DoubleBezel";
+import { InlineEditPill } from "@/components/ui/InlineEditPill";
+import { ModalShell } from "@/components/ui/ModalShell";
 import { PillButton } from "@/components/ui/PillButton";
 import { useToast } from "@/components/ui/ToastProvider";
 import type { Organization, OrgRecord, PipelineStage } from "@/lib/types";
@@ -26,20 +28,9 @@ export function OrgWorkspaceClient({
   isSuperAdmin,
 }: OrgWorkspaceClientProps) {
   const [addOpen, setAddOpen] = useState(false);
-  const [editingRecordId, setEditingRecordId] = useState<string | null>(null);
-  const [editingStatus, setEditingStatus] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   const { pushToast } = useToast();
-
-  useEffect(() => {
-    if (!addOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setAddOpen(false);
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [addOpen]);
 
   const columns =
     organization.table_columns.length === 5
@@ -61,10 +52,9 @@ export function OrgWorkspaceClient({
     });
   }
 
-  function handleSaveStatus(recordId: string) {
+  function handleSaveStatus(recordId: string, nextStatus: string) {
     startTransition(async () => {
-      const res = await updateOrgRecordStatusAction(recordId, editingStatus, organization.slug);
-      setEditingRecordId(null);
+      const res = await updateOrgRecordStatusAction(recordId, nextStatus, organization.slug);
       if (res.ok) {
         pushToast("Record status updated");
       } else {
@@ -182,35 +172,12 @@ export function OrgWorkspaceClient({
                     <td className="px-4 py-3.5 text-[#91a0b7]">{rec.item_label}</td>
                     <td className="px-4 py-3.5 text-[#91a0b7]">{rec.owner_or_metric}</td>
                     <td className="px-4 py-3.5 text-[#91a0b7]">
-                      {editingRecordId === rec.id ? (
-                        <div className="flex items-center gap-1.5">
-                          <input
-                            value={editingStatus}
-                            onChange={(e) => setEditingStatus(e.target.value)}
-                            className="w-28 rounded-full bg-[#050a14] px-3 py-1 text-[12px] text-[#f4f7fb] ring-1 ring-[#f5a524]/60 focus:outline-none"
-                          />
-                          <button
-                            type="button"
-                            disabled={isPending}
-                            onClick={() => handleSaveStatus(rec.id)}
-                            className="cursor-pointer rounded-full bg-[#f5a524] px-2.5 py-1 text-[10px] font-bold text-[#07101f]"
-                          >
-                            Save
-                          </button>
-                        </div>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEditingRecordId(rec.id);
-                            setEditingStatus(rec.status);
-                          }}
-                          title="Click to update status"
-                          className="cursor-pointer rounded-full bg-white/[0.03] px-2.5 py-0.5 text-[11.5px] text-[#91a0b7] ring-1 ring-white/[0.06] transition-colors hover:text-[#f5a524] hover:ring-[#f5a524]/40"
-                        >
-                          {rec.status}
-                        </button>
-                      )}
+                      <InlineEditPill
+                        value={rec.status}
+                        disabled={isPending}
+                        ariaLabel={`Edit status for ${rec.reference_code}`}
+                        onSave={(next) => handleSaveStatus(rec.id, next)}
+                      />
                     </td>
                   </tr>
                 ))}
@@ -253,7 +220,7 @@ export function OrgWorkspaceClient({
                         disabled={isPending}
                         onClick={() => handleStepStage(stage, -1)}
                         aria-label={`Decrease ${stage.stage_name}`}
-                        className="cursor-pointer rounded-full bg-white/[0.04] px-1.5 py-0.5 text-[10px] text-[#91a0b7] opacity-0 ring-1 ring-white/[0.06] transition-all duration-300 hover:text-[#f4f7fb] group-hover:opacity-100"
+                        className="cursor-pointer rounded-full bg-white/[0.04] px-1.5 py-0.5 text-[10px] text-[#91a0b7] opacity-100 ring-1 ring-white/[0.06] transition-all duration-300 hover:text-[#f4f7fb] focus-visible:opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
                       >
                         −
                       </button>
@@ -265,7 +232,7 @@ export function OrgWorkspaceClient({
                         disabled={isPending}
                         onClick={() => handleStepStage(stage, 1)}
                         aria-label={`Increase ${stage.stage_name}`}
-                        className="cursor-pointer rounded-full bg-white/[0.04] px-1.5 py-0.5 text-[10px] text-[#91a0b7] opacity-0 ring-1 ring-white/[0.06] transition-all duration-300 hover:text-[#f4f7fb] group-hover:opacity-100"
+                        className="cursor-pointer rounded-full bg-white/[0.04] px-1.5 py-0.5 text-[10px] text-[#91a0b7] opacity-100 ring-1 ring-white/[0.06] transition-all duration-300 hover:text-[#f4f7fb] focus-visible:opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
                       >
                         +
                       </button>
@@ -304,111 +271,88 @@ export function OrgWorkspaceClient({
         ))}
       </section>
 
-      {addOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#050a14]/80 p-4 backdrop-blur-2xl"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setAddOpen(false);
-          }}
-        >
-          <DoubleBezel className="animate-reveal w-full max-w-[440px]" innerClassName="p-6">
-            <div className="mb-5 flex items-center justify-between">
-              <div>
-                <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#f5a524]">
-                  {organization.name}
-                </span>
-                <h2 className="text-[18px] font-semibold text-[#f4f7fb]">
-                  Add {organization.table_title} Record
-                </h2>
-              </div>
-              <button
-                type="button"
-                onClick={() => setAddOpen(false)}
-                aria-label="Close modal"
-                className="flex size-8 cursor-pointer items-center justify-center rounded-full bg-white/[0.05] text-[#91a0b7] ring-1 ring-white/[0.08] hover:text-[#f4f7fb]"
-              >
-                ✕
-              </button>
-            </div>
+      <ModalShell
+        open={addOpen}
+        onClose={() => setAddOpen(false)}
+        eyebrow={organization.name}
+        title={`Add ${organization.table_title} Record`}
+      >
+        <form action={handleAddRecord} className="flex flex-col gap-3.5">
+          <input type="hidden" name="organization_id" value={organization.id} />
+          <input type="hidden" name="slug" value={organization.slug} />
 
-            <form action={handleAddRecord} className="flex flex-col gap-3.5">
-              <input type="hidden" name="organization_id" value={organization.id} />
-              <input type="hidden" name="slug" value={organization.slug} />
+          <div className="grid grid-cols-2 gap-3">
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[11px] font-medium text-[#91a0b7]">{columns[0]}</span>
+              <input
+                name="reference_code"
+                required
+                placeholder="REF-1099"
+                className="h-[42px] rounded-[12px] bg-[#050a14] px-3 font-mono text-[13px] text-[#f4f7fb] ring-1 ring-white/[0.08] focus:ring-[#f5a524]/60 focus:outline-none"
+              />
+            </label>
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[11px] font-medium text-[#91a0b7]">{columns[1]}</span>
+              <input
+                name="customer_name"
+                required
+                placeholder="Acme Corp"
+                className="h-[42px] rounded-[12px] bg-[#050a14] px-3 text-[13px] text-[#f4f7fb] ring-1 ring-white/[0.08] focus:ring-[#f5a524]/60 focus:outline-none"
+              />
+            </label>
+          </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <label className="flex flex-col gap-1.5">
-                  <span className="text-[11px] font-medium text-[#91a0b7]">{columns[0]}</span>
-                  <input
-                    name="reference_code"
-                    required
-                    placeholder="REF-1099"
-                    className="h-[42px] rounded-[12px] bg-[#050a14] px-3 font-mono text-[13px] text-[#f4f7fb] ring-1 ring-white/[0.08] focus:ring-[#f5a524]/60 focus:outline-none"
-                  />
-                </label>
-                <label className="flex flex-col gap-1.5">
-                  <span className="text-[11px] font-medium text-[#91a0b7]">{columns[1]}</span>
-                  <input
-                    name="customer_name"
-                    required
-                    placeholder="Acme Corp"
-                    className="h-[42px] rounded-[12px] bg-[#050a14] px-3 text-[13px] text-[#f4f7fb] ring-1 ring-white/[0.08] focus:ring-[#f5a524]/60 focus:outline-none"
-                  />
-                </label>
-              </div>
+          <label className="flex flex-col gap-1.5">
+            <span className="text-[11px] font-medium text-[#91a0b7]">{columns[2]}</span>
+            <input
+              name="item_label"
+              required
+              placeholder="Service or product item"
+              className="h-[42px] rounded-[12px] bg-[#050a14] px-3 text-[13px] text-[#f4f7fb] ring-1 ring-white/[0.08] focus:ring-[#f5a524]/60 focus:outline-none"
+            />
+          </label>
 
-              <label className="flex flex-col gap-1.5">
-                <span className="text-[11px] font-medium text-[#91a0b7]">{columns[2]}</span>
-                <input
-                  name="item_label"
-                  required
-                  placeholder="Service or product item"
-                  className="h-[42px] rounded-[12px] bg-[#050a14] px-3 text-[13px] text-[#f4f7fb] ring-1 ring-white/[0.08] focus:ring-[#f5a524]/60 focus:outline-none"
-                />
-              </label>
+          <div className="grid grid-cols-2 gap-3">
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[11px] font-medium text-[#91a0b7]">{columns[3]}</span>
+              <input
+                name="owner_or_metric"
+                required
+                placeholder="Assigned owner / qty"
+                className="h-[42px] rounded-[12px] bg-[#050a14] px-3 text-[13px] text-[#f4f7fb] ring-1 ring-white/[0.08] focus:ring-[#f5a524]/60 focus:outline-none"
+              />
+            </label>
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[11px] font-medium text-[#91a0b7]">{columns[4]}</span>
+              <input
+                name="status"
+                required
+                placeholder="In progress"
+                className="h-[42px] rounded-[12px] bg-[#050a14] px-3 text-[13px] text-[#f4f7fb] ring-1 ring-white/[0.08] focus:ring-[#f5a524]/60 focus:outline-none"
+              />
+            </label>
+          </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <label className="flex flex-col gap-1.5">
-                  <span className="text-[11px] font-medium text-[#91a0b7]">{columns[3]}</span>
-                  <input
-                    name="owner_or_metric"
-                    required
-                    placeholder="Assigned owner / qty"
-                    className="h-[42px] rounded-[12px] bg-[#050a14] px-3 text-[13px] text-[#f4f7fb] ring-1 ring-white/[0.08] focus:ring-[#f5a524]/60 focus:outline-none"
-                  />
-                </label>
-                <label className="flex flex-col gap-1.5">
-                  <span className="text-[11px] font-medium text-[#91a0b7]">{columns[4]}</span>
-                  <input
-                    name="status"
-                    required
-                    placeholder="In progress"
-                    className="h-[42px] rounded-[12px] bg-[#050a14] px-3 text-[13px] text-[#f4f7fb] ring-1 ring-white/[0.08] focus:ring-[#f5a524]/60 focus:outline-none"
-                  />
-                </label>
-              </div>
+          {error && (
+            <p className="rounded-[12px] bg-red-500/10 px-3 py-2 text-[12px] text-red-300 ring-1 ring-red-500/30">
+              {error}
+            </p>
+          )}
 
-              {error && (
-                <p className="rounded-[12px] bg-red-500/10 px-3 py-2 text-[12px] text-red-300 ring-1 ring-red-500/30">
-                  {error}
-                </p>
-              )}
-
-              <div className="mt-3 flex items-center justify-end gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => setAddOpen(false)}
-                  className="cursor-pointer rounded-full bg-white/[0.05] px-4 py-2 text-[12px] font-semibold text-[#f4f7fb] ring-1 ring-white/[0.08]"
-                >
-                  Cancel
-                </button>
-                <PillButton type="submit" disabled={isPending} icon="plus">
-                  {isPending ? "Saving..." : "Save Record"}
-                </PillButton>
-              </div>
-            </form>
-          </DoubleBezel>
-        </div>
-      )}
+          <div className="mt-3 flex items-center justify-end gap-2.5">
+            <button
+              type="button"
+              onClick={() => setAddOpen(false)}
+              className="cursor-pointer rounded-full bg-white/[0.05] px-4 py-2 text-[12px] font-semibold text-[#f4f7fb] ring-1 ring-white/[0.08]"
+            >
+              Cancel
+            </button>
+            <PillButton type="submit" disabled={isPending} icon="plus">
+              {isPending ? "Saving..." : "Save Record"}
+            </PillButton>
+          </div>
+        </form>
+      </ModalShell>
     </>
   );
 }

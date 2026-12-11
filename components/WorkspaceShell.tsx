@@ -92,9 +92,11 @@ export function WorkspaceShell({ profile, organizations, children }: WorkspaceSh
         <div
           aria-hidden="true"
           className="pointer-events-none fixed inset-0 overflow-hidden"
+          style={{
+            background:
+              "radial-gradient(circle at 8% 8%, rgba(245,165,36,0.065), transparent 38%), radial-gradient(circle at 92% 92%, rgba(96,165,250,0.055), transparent 40%)",
+          }}
         >
-          <div className="absolute -left-32 -top-32 size-[520px] rounded-full bg-[#f5a524]/[0.055] blur-[120px]" />
-          <div className="absolute -bottom-40 right-0 size-[560px] rounded-full bg-[#60a5fa]/[0.05] blur-[140px]" />
           <div className="bg-grain-fixed absolute inset-0 opacity-[0.025]" />
         </div>
 

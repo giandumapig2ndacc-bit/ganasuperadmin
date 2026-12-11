@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 
 interface ToastItem {
   id: number;
@@ -20,13 +20,23 @@ export function useToast() {
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+
+  useEffect(() => {
+    return () => {
+      timersRef.current.forEach((timer) => clearTimeout(timer));
+      timersRef.current = [];
+    };
+  }, []);
 
   const pushToast = useCallback((message: string, tone: "success" | "error" = "success") => {
     const id = Date.now() + Math.random();
     setToasts((prev) => [...prev.slice(-2), { id, message, tone }]);
-    setTimeout(() => {
+    const timer = setTimeout(() => {
       setToasts((prev) => prev.filter((t) => t.id !== id));
+      timersRef.current = timersRef.current.filter((t) => t !== timer);
     }, 3200);
+    timersRef.current.push(timer);
   }, []);
 
   return (
