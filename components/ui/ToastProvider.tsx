@@ -50,15 +50,15 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           {toasts.map((toast) => (
             <div
               key={toast.id}
-              className={`animate-reveal pointer-events-auto flex items-center gap-2.5 rounded-full px-4 py-2.5 text-[12px] font-medium backdrop-blur-xl ring-1 ${
+              className={`animate-reveal pointer-events-auto flex items-center gap-2.5 rounded-full px-4 py-2.5 text-[12px] font-medium backdrop-blur-xl ring-1 shadow-[0_14px_34px_-12px_rgba(22,20,18,0.35)] ${
                 toast.tone === "error"
-                  ? "bg-red-950/90 text-red-200 ring-red-400/30"
-                  : "bg-[#0a1322]/90 text-[#f4f7fb] ring-[#f5a524]/30"
+                  ? "bg-[#7F1D1D]/95 text-[#FEE2E2] ring-red-300/30"
+                  : "bg-[#161412]/95 text-[#F5F1E8] ring-white/15"
               }`}
             >
               <span
                 className={`size-2 rounded-full ${
-                  toast.tone === "error" ? "bg-red-400" : "bg-[#32d583]"
+                  toast.tone === "error" ? "bg-red-300" : "bg-[#32D583]"
                 }`}
               />
               <span>{toast.message}</span>

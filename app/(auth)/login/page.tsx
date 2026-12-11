@@ -56,126 +56,147 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="relative flex min-h-[100dvh] w-full flex-col overflow-hidden bg-[#050a14] lg:flex-row">
-      {/* Fixed Ambient Radial Glow + Subtle Grain */}
+    <div className="relative flex min-h-[100dvh] w-full flex-col overflow-hidden bg-[#F5F1E8] lg:flex-row">
+      {/* Fixed Warm Ambient Light + Paper Grain */}
       <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-0"
         style={{
           background:
-            "radial-gradient(circle at 12% 40%, rgba(245,165,36,0.07), transparent 42%), radial-gradient(circle at 75% 88%, rgba(96,165,250,0.06), transparent 40%)",
+            "radial-gradient(circle at 15% 25%, rgba(184,107,17,0.09), transparent 44%), radial-gradient(circle at 85% 80%, rgba(27,107,82,0.06), transparent 44%)",
         }}
       >
-        <div className="bg-grain-fixed absolute inset-0 opacity-[0.025]" />
+        <div className="bg-paper-grain absolute inset-0 opacity-[0.03]" />
       </div>
 
-      {/* Left Editorial Split Brand Story */}
-      <section className="relative z-10 flex w-full shrink-0 flex-col justify-between gap-12 border-b border-white/[0.06] bg-[#08101e]/75 p-8 sm:p-12 lg:w-[54%] lg:border-b-0 lg:border-r lg:p-[72px]">
-        <div className="animate-reveal flex items-center gap-[14px]">
-          <div className="flex size-[44px] shrink-0 items-center justify-center rounded-[12px] bg-[#f5a524] shadow-[inset_0_1px_0_rgba(255,255,255,0.45)]">
-            <span className="text-[19px] font-extrabold leading-none text-[#07101f]">SD</span>
+      {/* Left Editorial Story Half */}
+      <section className="relative z-10 flex w-full shrink-0 flex-col justify-between gap-14 border-b border-[#161412]/[0.07] p-8 sm:p-14 lg:w-[52%] lg:border-b-0 lg:border-r lg:p-[72px]">
+        <div className="animate-reveal flex items-center gap-3.5">
+          <div className="flex size-[44px] shrink-0 items-center justify-center rounded-full bg-[#161412] text-[#F5A524]">
+            <span className="text-[16px] font-bold tracking-tight">SD</span>
           </div>
-          <span className="text-[20px] font-semibold tracking-[-0.02em] text-[#f4f7fb]">
+          <span className="font-serif text-[22px] font-medium tracking-[-0.02em] text-[#161412]">
             System Design
           </span>
         </div>
 
         <div className="animate-reveal flex flex-col gap-6" style={{ animationDelay: "90ms" }}>
-          <span className="w-fit rounded-full bg-[#2e200f] px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#f5a524] ring-1 ring-[#f5a524]/30">
+          <span className="w-fit rounded-full bg-[#EFE8DA] px-3.5 py-1 text-[10px] font-semibold uppercase tracking-[0.22em] text-[#B86B11] ring-1 ring-[#161412]/[0.08]">
             Operations command center
           </span>
-          <h1 className="max-w-[540px] text-[36px] font-semibold leading-[1.08] tracking-[-0.03em] text-[#f4f7fb] sm:text-[48px] lg:text-[52px]">
-            One clear view across every organization.
+          <h1 className="max-w-[540px] font-serif text-[42px] font-normal leading-[1.03] tracking-[-0.03em] text-[#161412] sm:text-[54px] lg:text-[62px]">
+            One clear view across{" "}
+            <em className="italic text-[#B86B11]">every organization.</em>
           </h1>
-          <p className="max-w-[440px] text-[15px] font-normal leading-[1.65] text-[#91a0b7]">
-            Monitor revenue, operations, teams, and deal flow from a secure multi-organization
-            workspace.
+          <p className="max-w-[430px] text-[15px] font-normal leading-[1.7] text-[#5F5950]">
+            Monitor revenue, operations, teams, and deal flow from a single multi-organization
+            workspace built for clarity.
           </p>
         </div>
 
         <div className="animate-reveal flex items-center gap-3" style={{ animationDelay: "160ms" }}>
-          <span className="size-2 rounded-full bg-[#32d583]" />
-          <p className="font-mono text-[11px] text-[#607089]">
+          <span className="size-2 rounded-full bg-[#1B6B52]" />
+          <p className="font-mono text-[11px] text-[#5F5950]">
             Enterprise access • Encrypted session
           </p>
         </div>
       </section>
 
-      {/* Right Machined Double-Bezel Sign-In Stage */}
-      <section className="relative z-10 flex flex-1 flex-col items-center justify-center px-4 py-12 sm:px-8">
-        <DoubleBezel
-          className="animate-reveal w-full max-w-[440px]"
-          style={{ animationDelay: "120ms" }}
-          innerClassName="p-7 sm:p-9"
-        >
-          <div className="mb-7 flex flex-col gap-2">
-            <span className="w-fit rounded-full bg-white/[0.04] px-2.5 py-0.5 text-[10px] font-medium uppercase tracking-[0.18em] text-[#91a0b7] ring-1 ring-white/[0.08]">
-              Workspace auth
-            </span>
-            <h2 className="text-[28px] font-semibold tracking-[-0.02em] text-[#f4f7fb]">
-              Welcome back
-            </h2>
-            <p className="text-[13px] font-normal text-[#91a0b7]">
-              Sign in to your Super Admin workspace
-            </p>
-          </div>
+      {/* Right Z-Axis Cascade Sign-In Stage */}
+      <section className="relative z-10 flex flex-1 flex-col items-center justify-center bg-[#EAE3D5]/55 px-4 py-14 sm:px-8">
+        <div className="relative w-full max-w-[440px]">
+          {/* Z-Axis Cascade Backplate (desktop only) */}
+          <div
+            aria-hidden="true"
+            className="hidden md:block absolute -inset-2 -rotate-2 rounded-[30px] bg-[#161412]/[0.05] ring-1 ring-[#161412]/[0.08]"
+          />
 
-          <form onSubmit={handleSubmit} className="flex flex-col gap-6">
-            <div className="flex flex-col gap-4">
-              <label htmlFor="login-email" className="flex flex-col gap-2">
-                <span className="text-[11px] font-medium text-[#91a0b7]">Email address</span>
-                <div className="flex h-[46px] items-center gap-2.5 rounded-[12px] bg-[#050a14] px-3.5 ring-1 ring-white/[0.08] transition-all duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] focus-within:ring-[#f5a524]/60">
-                  <img src="/icons/mail.svg" alt="" width={15} height={15} className="shrink-0" />
-                  <input
-                    id="login-email"
-                    name="email"
-                    type="email"
-                    autoComplete="email"
-                    required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="alex@systemdesign.io"
-                    className="w-full bg-transparent text-[13px] text-[#f4f7fb] placeholder-[#607089] focus:outline-none"
-                  />
-                </div>
-              </label>
-
-              <label htmlFor="login-password" className="flex flex-col gap-2">
-                <span className="text-[11px] font-medium text-[#91a0b7]">Password</span>
-                <div className="flex h-[46px] items-center gap-2.5 rounded-[12px] bg-[#050a14] px-3.5 ring-1 ring-white/[0.08] transition-all duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] focus-within:ring-[#f5a524]/60">
-                  <img src="/icons/lock.svg" alt="" width={15} height={15} className="shrink-0" />
-                  <input
-                    id="login-password"
-                    name="password"
-                    type="password"
-                    autoComplete="current-password"
-                    required
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="••••••••••••"
-                    className="w-full bg-transparent text-[13px] text-[#f4f7fb] placeholder-[#607089] focus:outline-none"
-                  />
-                </div>
-              </label>
-            </div>
-
-            {error && (
-              <p className="rounded-[12px] bg-red-500/10 px-3.5 py-2.5 text-[12px] text-red-300 ring-1 ring-red-500/30">
-                {error}
+          <DoubleBezel
+            className="animate-reveal relative w-full"
+            style={{ animationDelay: "120ms" }}
+            innerClassName="p-7 sm:p-9"
+          >
+            <div className="mb-7 flex flex-col gap-2">
+              <span className="w-fit rounded-full bg-[#F2ECE0] px-3 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#5F5950] ring-1 ring-[#161412]/[0.07]">
+                Workspace auth
+              </span>
+              <h2 className="font-serif text-[32px] font-normal leading-tight tracking-[-0.02em] text-[#161412]">
+                Welcome back
+              </h2>
+              <p className="text-[13px] font-normal text-[#5F5950]">
+                Sign in to your Super Admin workspace
               </p>
-            )}
-
-            <div>
-              <PillButton type="submit" disabled={loading}>
-                {loading ? "Signing In..." : "Sign In"}
-              </PillButton>
             </div>
-          </form>
-        </DoubleBezel>
 
-        {/* Demo Role Switcher */}
+            <form onSubmit={handleSubmit} className="flex flex-col gap-6">
+              <div className="flex flex-col gap-4">
+                <label htmlFor="login-email" className="flex flex-col gap-2">
+                  <span className="text-[11px] font-medium text-[#5F5950]">Email address</span>
+                  <div className="flex h-[46px] items-center gap-2.5 rounded-[14px] bg-[#F5F1E8] px-3.5 ring-1 ring-[#161412]/[0.1] transition-all duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] focus-within:bg-[#FFFDF9] focus-within:ring-[#B86B11]">
+                    <img
+                      src="/icons/mail.svg"
+                      alt=""
+                      width={15}
+                      height={15}
+                      className="shrink-0 brightness-[0.25]"
+                    />
+                    <input
+                      id="login-email"
+                      name="email"
+                      type="email"
+                      autoComplete="email"
+                      required
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="alex@systemdesign.io"
+                      className="w-full bg-transparent text-[13px] text-[#161412] placeholder-[#8B8378] focus:outline-none"
+                    />
+                  </div>
+                </label>
+
+                <label htmlFor="login-password" className="flex flex-col gap-2">
+                  <span className="text-[11px] font-medium text-[#5F5950]">Password</span>
+                  <div className="flex h-[46px] items-center gap-2.5 rounded-[14px] bg-[#F5F1E8] px-3.5 ring-1 ring-[#161412]/[0.1] transition-all duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] focus-within:bg-[#FFFDF9] focus-within:ring-[#B86B11]">
+                    <img
+                      src="/icons/lock.svg"
+                      alt=""
+                      width={15}
+                      height={15}
+                      className="shrink-0 brightness-[0.25]"
+                    />
+                    <input
+                      id="login-password"
+                      name="password"
+                      type="password"
+                      autoComplete="current-password"
+                      required
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="••••••••••••"
+                      className="w-full bg-transparent text-[13px] text-[#161412] placeholder-[#8B8378] focus:outline-none"
+                    />
+                  </div>
+                </label>
+              </div>
+
+              {error && (
+                <p className="rounded-[12px] bg-red-50 px-3.5 py-2.5 text-[12px] text-red-800 ring-1 ring-red-300">
+                  {error}
+                </p>
+              )}
+
+              <div>
+                <PillButton type="submit" disabled={loading}>
+                  {loading ? "Signing In..." : "Sign In"}
+                </PillButton>
+              </div>
+            </form>
+          </DoubleBezel>
+        </div>
+
+        {/* Role Quick-Fill Pills */}
         <div
-          className="animate-reveal mt-5 flex w-full max-w-[440px] flex-wrap items-center justify-center gap-2"
+          className="animate-reveal mt-6 flex w-full max-w-[440px] flex-wrap items-center justify-center gap-2"
           style={{ animationDelay: "200ms" }}
         >
           {DEMO_ACCOUNTS.map((acc) => {
@@ -189,10 +210,10 @@ export default function LoginPage() {
                   setPassword("SuperAdmin123!");
                   setError(null);
                 }}
-                className={`cursor-pointer rounded-full px-3 py-1.5 text-[11px] font-medium transition-all duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] active:scale-[0.97] ${
+                className={`cursor-pointer rounded-full px-3.5 py-1.5 text-[11px] font-medium transition-all duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] active:scale-[0.97] ${
                   selected
-                    ? "bg-[#2e200f] text-[#f5a524] ring-1 ring-[#f5a524]/40"
-                    : "bg-white/[0.03] text-[#91a0b7] ring-1 ring-white/[0.07] hover:bg-white/[0.07] hover:text-[#f4f7fb]"
+                    ? "bg-[#161412] text-[#F5F1E8]"
+                    : "bg-[#FFFDF9] text-[#5F5950] ring-1 ring-[#161412]/[0.09] hover:text-[#161412]"
                 }`}
               >
                 {acc.label}

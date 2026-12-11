@@ -27,7 +27,7 @@ export function InlineEditPill({
           setEditing(true);
         }}
         title="Click to edit"
-        className="cursor-pointer rounded-full bg-white/[0.03] px-2.5 py-0.5 text-[11.5px] text-[#91a0b7] ring-1 ring-white/[0.06] transition-colors hover:text-[#f5a524] hover:ring-[#f5a524]/40"
+        className="cursor-pointer rounded-full bg-[#F2ECE0] px-3 py-1 text-[11.5px] font-medium text-[#161412] ring-1 ring-[#161412]/[0.08] transition-all duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] hover:bg-[#161412] hover:text-[#F5F1E8]"
       >
         {value}
       </button>
@@ -53,12 +53,12 @@ export function InlineEditPill({
         onKeyDown={(e) => {
           if (e.key === "Escape") setEditing(false);
         }}
-        className="w-28 rounded-full bg-[#050a14] px-3 py-1 text-[12px] text-[#f4f7fb] ring-1 ring-[#f5a524]/60 focus:outline-none"
+        className="w-28 rounded-full bg-[#FFFDF9] px-3 py-1 text-[12px] text-[#161412] ring-1 ring-[#B86B11] focus:outline-none"
       />
       <button
         type="submit"
         disabled={disabled}
-        className="cursor-pointer rounded-full bg-[#f5a524] px-2.5 py-1 text-[10px] font-bold text-[#07101f] disabled:opacity-60"
+        className="cursor-pointer rounded-full bg-[#161412] px-2.5 py-1 text-[10px] font-semibold text-[#F5F1E8] disabled:opacity-60"
       >
         Save
       </button>
@@ -66,7 +66,7 @@ export function InlineEditPill({
         type="button"
         onClick={() => setEditing(false)}
         aria-label="Cancel edit"
-        className="cursor-pointer rounded-full bg-white/[0.05] px-2 py-1 text-[10px] text-[#91a0b7] ring-1 ring-white/[0.08] hover:text-[#f4f7fb]"
+        className="cursor-pointer rounded-full bg-[#F2ECE0] px-2 py-1 text-[10px] text-[#5F5950] ring-1 ring-[#161412]/[0.1] hover:text-[#161412]"
       >
         ✕
       </button>

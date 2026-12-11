@@ -5,6 +5,8 @@ import { PillButton } from "@/components/ui/PillButton";
 import { requireWorkspaceContext } from "@/lib/supabase/server";
 import { formatRevenueCompact, type ActivityLog } from "@/lib/types";
 
+const EDITORIAL_BAR_PALETTE = ["#B86B11", "#1B6B52", "#2B4C7E", "#6B4E71"];
+
 export default async function SuperAdminDashboardPage() {
   const { supabase, profile, organizations } = await requireWorkspaceContext();
 
@@ -31,35 +33,44 @@ export default async function SuperAdminDashboardPage() {
 
   return (
     <>
-      <header className="animate-reveal flex flex-col gap-2">
-        <span className="w-fit rounded-full bg-[#2e200f] px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#f5a524] ring-1 ring-[#f5a524]/25">
+      <header className="animate-reveal flex flex-col gap-3">
+        <span className="w-fit rounded-full bg-[#EFE8DA] px-3.5 py-1 text-[10px] font-semibold uppercase tracking-[0.22em] text-[#B86B11] ring-1 ring-[#161412]/[0.08]">
           Command overview
         </span>
-        <h1 className="text-[28px] font-semibold tracking-[-0.03em] text-[#f4f7fb] sm:text-[34px]">
-          Super Admin Dashboard
-        </h1>
-        <p className="text-[14px] font-normal text-[#91a0b7]">
-          Cross-organization performance •{" "}
-          {activityLogs[0]?.time_label === "Just now"
-            ? "Updated just now"
-            : activityLogs[0]?.time_label
-            ? `Last activity ${activityLogs[0].time_label} ago`
-            : "Live"}
-        </p>
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <h1 className="font-serif text-[38px] font-normal leading-[1.04] tracking-[-0.03em] text-[#161412] sm:text-[50px]">
+            Super Admin <em className="italic text-[#B86B11]">Dashboard</em>
+          </h1>
+          <p className="font-mono text-[11.5px] text-[#5F5950]">
+            Cross-organization performance •{" "}
+            {activityLogs[0]?.time_label === "Just now"
+              ? "Updated just now"
+              : activityLogs[0]?.time_label
+              ? `Last activity ${activityLogs[0].time_label} ago`
+              : "Live"}
+          </p>
+        </div>
       </header>
 
       {/* Asymmetrical Bento KPI Row */}
-      <section className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <KpiCard
-          featured
-          delayMs={60}
-          className="lg:col-span-5"
-          label="Total revenue"
-          value={formatRevenueCompact(totalRevenueCents)}
-          detail="↑ 12.4% this month"
-          icon="dollar-sign"
-        />
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 lg:col-span-7">
+      <section className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+        <div className="relative lg:col-span-5">
+          <div
+            aria-hidden="true"
+            className="hidden md:block absolute -inset-1.5 -rotate-1 rounded-[30px] bg-[#B86B11]/[0.08] ring-1 ring-[#B86B11]/20"
+          />
+          <KpiCard
+            featured
+            delayMs={60}
+            className="relative h-full"
+            label="Total revenue"
+            value={formatRevenueCompact(totalRevenueCents)}
+            detail="↑ 12.4% this month"
+            icon="dollar-sign"
+          />
+        </div>
+
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-3 lg:col-span-7">
           <KpiCard
             delayMs={110}
             label="Total customers"
@@ -85,38 +96,41 @@ export default async function SuperAdminDashboardPage() {
       </section>
 
       {/* Asymmetrical Bento Operations Row */}
-      <section className="grid grid-cols-1 gap-4 xl:grid-cols-12">
+      <section className="grid grid-cols-1 gap-5 xl:grid-cols-12">
         <DoubleBezel
           style={{ animationDelay: "240ms" }}
           className="animate-reveal xl:col-span-7"
-          innerClassName="flex flex-col justify-between gap-5 p-6"
+          innerClassName="flex flex-col justify-between gap-6 p-6 sm:p-7"
         >
           <div className="flex items-center justify-between gap-3">
-            <h2 className="text-[16px] font-semibold tracking-[-0.01em] text-[#f4f7fb]">
+            <h2 className="font-serif text-[22px] font-normal tracking-[-0.02em] text-[#161412]">
               Revenue by organization
             </h2>
-            <span className="font-mono text-[11px] text-[#607089]">YTD share</span>
+            <span className="rounded-full bg-[#F2ECE0] px-3 py-1 font-mono text-[10.5px] text-[#5F5950]">
+              YTD share
+            </span>
           </div>
 
-          <div className="flex flex-col gap-5 py-2">
+          <div className="flex flex-col gap-5 py-1">
             {sortedByRevenue.map((org, idx) => {
               const pct = Math.max(8, Math.round((org.revenue_cents / maxRevenue) * 90));
+              const barColor = EDITORIAL_BAR_PALETTE[idx % EDITORIAL_BAR_PALETTE.length];
               return (
-                <div key={org.id} className="flex items-center gap-3.5">
-                  <span className="w-[130px] shrink-0 truncate text-[12px] font-medium text-[#91a0b7] sm:w-[155px]">
+                <div key={org.id} className="flex items-center gap-4">
+                  <span className="w-[135px] shrink-0 truncate text-[12.5px] font-medium text-[#161412] sm:w-[160px]">
                     {org.name}
                   </span>
-                  <div className="h-[9px] flex-1 overflow-hidden rounded-full bg-[#132138] ring-1 ring-white/[0.04]">
+                  <div className="h-[10px] flex-1 overflow-hidden rounded-full bg-[#EAE3D5]">
                     <div
-                      className="animate-bar h-[9px] rounded-full"
+                      className="animate-bar h-[10px] rounded-full"
                       style={{
                         width: `${pct}%`,
                         animationDelay: `${300 + idx * 80}ms`,
-                        backgroundColor: org.accent_color || "#f5a524",
+                        backgroundColor: barColor,
                       }}
                     />
                   </div>
-                  <span className="w-[68px] shrink-0 text-right font-mono text-[12px] font-semibold tabular-nums text-[#f4f7fb]">
+                  <span className="w-[70px] shrink-0 text-right font-mono text-[12.5px] font-semibold tabular-nums text-[#161412]">
                     {formatRevenueCompact(org.revenue_cents)}
                   </span>
                 </div>
@@ -128,29 +142,34 @@ export default async function SuperAdminDashboardPage() {
         <DoubleBezel
           style={{ animationDelay: "290ms" }}
           className="animate-reveal xl:col-span-5"
-          innerClassName="flex flex-col gap-4 p-6"
+          innerClassName="flex flex-col gap-5 p-6 sm:p-7"
         >
           <div className="flex items-center justify-between gap-3">
-            <h2 className="text-[16px] font-semibold tracking-[-0.01em] text-[#f4f7fb]">
+            <h2 className="font-serif text-[22px] font-normal tracking-[-0.02em] text-[#161412]">
               Recent activity
             </h2>
-            <span className="size-2 rounded-full bg-[#32d583]" />
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E7F3EE] px-2.5 py-0.5 text-[10px] font-medium text-[#1B6B52]">
+              <span className="size-1.5 rounded-full bg-[#1B6B52]" />
+              Live
+            </span>
           </div>
 
           <div className="flex flex-col gap-2.5">
-            {activityLogs.map((log) => (
+            {activityLogs.map((log, idx) => (
               <div
                 key={log.id}
-                className="flex items-center gap-3 rounded-[12px] bg-white/[0.02] px-3 py-2.5 ring-1 ring-white/[0.04]"
+                className="flex items-center gap-3 rounded-[14px] bg-[#F5F1E8]/80 px-3.5 py-2.5 ring-1 ring-[#161412]/[0.06]"
               >
                 <span
                   className="size-[7px] shrink-0 rounded-full"
-                  style={{ backgroundColor: log.indicator_color || "#60a5fa" }}
+                  style={{
+                    backgroundColor: idx === 0 ? "#B86B11" : "#1B6B52",
+                  }}
                 />
-                <p className="min-w-0 flex-1 text-[11.5px] font-normal text-[#91a0b7]">
+                <p className="min-w-0 flex-1 text-[12px] font-normal text-[#161412]">
                   {log.message}
                 </p>
-                <span className="shrink-0 font-mono text-[10px] text-[#607089]">
+                <span className="shrink-0 font-mono text-[10.5px] text-[#5F5950]">
                   {log.time_label}
                 </span>
               </div>
@@ -160,61 +179,61 @@ export default async function SuperAdminDashboardPage() {
       </section>
 
       {/* Organization Bento Cards */}
-      <section className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+      <section className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
         {organizations.map((org, idx) => (
           <DoubleBezel
             key={org.id}
             style={{ animationDelay: `${340 + idx * 60}ms` }}
             className="animate-reveal transition-transform duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] hover:-translate-y-0.5"
-            innerClassName="flex flex-col justify-between gap-5 p-5"
+            innerClassName="flex flex-col justify-between gap-5 p-6"
           >
             <div className="flex items-start justify-between gap-3">
               <div className="flex flex-col gap-1">
-                <h3 className="text-[16px] font-semibold tracking-[-0.01em] text-[#f4f7fb]">
+                <h3 className="font-serif text-[21px] font-normal leading-snug tracking-[-0.01em] text-[#161412]">
                   {org.name}
                 </h3>
-                <p className="text-[11px] font-normal text-[#91a0b7]">{org.tagline}</p>
+                <p className="text-[11.5px] font-normal text-[#5F5950]">{org.tagline}</p>
               </div>
               <span
-                className={`rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] ${
+                className={`rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] ${
                   org.status === "ACTIVE"
-                    ? "bg-[#0f2f25] text-[#32d583] ring-1 ring-[#32d583]/25"
-                    : "bg-[#132138] text-[#91a0b7] ring-1 ring-white/[0.08]"
+                    ? "bg-[#E7F3EE] text-[#1B6B52] ring-1 ring-[#1B6B52]/15"
+                    : "bg-[#EAE3D5] text-[#5F5950]"
                 }`}
               >
                 {org.status}
               </span>
             </div>
 
-            <div className="grid grid-cols-3 gap-2 rounded-[14px] bg-[#060c18] p-3 ring-1 ring-white/[0.05]">
+            <div className="grid grid-cols-3 gap-2 rounded-[16px] bg-[#F5F1E8] p-3.5 ring-1 ring-[#161412]/[0.06]">
               <div className="flex flex-col gap-1">
-                <span className="text-[9px] font-medium uppercase tracking-[0.14em] text-[#607089]">
+                <span className="text-[9px] font-semibold uppercase tracking-[0.16em] text-[#8B8378]">
                   Revenue
                 </span>
-                <span className="font-mono text-[14px] font-semibold tabular-nums text-[#f4f7fb]">
+                <span className="font-mono text-[14px] font-semibold tabular-nums text-[#161412]">
                   {formatRevenueCompact(org.revenue_cents)}
                 </span>
               </div>
               <div className="flex flex-col gap-1">
-                <span className="text-[9px] font-medium uppercase tracking-[0.14em] text-[#607089]">
+                <span className="text-[9px] font-semibold uppercase tracking-[0.16em] text-[#8B8378]">
                   Customers
                 </span>
-                <span className="font-mono text-[14px] font-semibold tabular-nums text-[#f4f7fb]">
+                <span className="font-mono text-[14px] font-semibold tabular-nums text-[#161412]">
                   {org.customers_count}
                 </span>
               </div>
               <div className="flex flex-col gap-1">
-                <span className="text-[9px] font-medium uppercase tracking-[0.14em] text-[#607089]">
+                <span className="text-[9px] font-semibold uppercase tracking-[0.16em] text-[#8B8378]">
                   Closed
                 </span>
-                <span className="font-mono text-[14px] font-semibold tabular-nums text-[#f4f7fb]">
+                <span className="font-mono text-[14px] font-semibold tabular-nums text-[#161412]">
                   {org.closed_deals_count}
                 </span>
               </div>
             </div>
 
             <div>
-              <PillButton href={`/orgs/${org.slug}`} variant="secondary">
+              <PillButton href={`/orgs/${org.slug}`} variant="primary">
                 View Dashboard
               </PillButton>
             </div>
