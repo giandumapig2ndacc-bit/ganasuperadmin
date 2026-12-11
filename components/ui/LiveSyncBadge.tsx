@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { ToyotaLiveResult } from "@/lib/toyota-metrics";
 
 const POLL_INTERVAL_MS = 8_000;
@@ -8,20 +8,44 @@ const POLL_INTERVAL_MS = 8_000;
 export function useToyotaLive(initial: ToyotaLiveResult | null, enabled = true) {
   const [live, setLive] = useState<ToyotaLiveResult | null>(initial);
   const [refreshing, setRefreshing] = useState(false);
+  const abortRef = useRef<AbortController | null>(null);
+  const seqRef = useRef(0);
 
   const refresh = useCallback(async () => {
     if (!enabled) return;
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+    const reqId = ++seqRef.current;
+
     setRefreshing(true);
     try {
-      const res = await fetch("/api/live/toyota", { cache: "no-store" });
+      const res = await fetch("/api/live/toyota", {
+        cache: "no-store",
+        signal: controller.signal,
+      });
+      if (reqId !== seqRef.current) return;
       if (res.ok) {
         const data = (await res.json()) as ToyotaLiveResult;
         setLive(data);
+      } else {
+        setLive((prev) =>
+          prev
+            ? {
+                ...prev,
+                connected: false,
+                error: res.status === 401 ? "Session expired. Please sign in again." : `Sync error (${res.status})`,
+              }
+            : prev
+        );
       }
-    } catch {
+    } catch (err) {
+      if ((err as { name?: string })?.name === "AbortError") return;
       // Preserve last known snapshot on transient network errors.
     } finally {
-      setRefreshing(false);
+      if (reqId === seqRef.current) {
+        setRefreshing(false);
+      }
     }
   }, [enabled]);
 
@@ -44,6 +68,7 @@ export function useToyotaLive(initial: ToyotaLiveResult | null, enabled = true) 
     return () => {
       clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisibility);
+      abortRef.current?.abort();
     };
   }, [enabled, refresh]);
 
@@ -70,6 +95,7 @@ export function LiveSyncBadge({
         hour: "2-digit",
         minute: "2-digit",
         second: "2-digit",
+        timeZone: "Asia/Manila",
       })}`
     : "Toyota sync offline";
 

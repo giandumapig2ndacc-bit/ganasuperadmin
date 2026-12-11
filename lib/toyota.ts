@@ -68,6 +68,27 @@ async function getToyotaClient(): Promise<{ client: SupabaseClient | null; error
   };
 }
 
+const PAGE_SIZE = 1000;
+const MAX_PAGES = 10; // shortcut: capped at 10,000 rows per table; move rollups to a SQL RPC if Toyota exceeds 10k sales
+
+async function fetchPaged<T>(
+  fetchPage: (
+    from: number,
+    to: number
+  ) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>
+): Promise<{ data: T[] | null; error: { message: string } | null }> {
+  const rows: T[] = [];
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const from = page * PAGE_SIZE;
+    const { data, error } = await fetchPage(from, from + PAGE_SIZE - 1);
+    if (error) return { data: null, error };
+    const batch = data ?? [];
+    rows.push(...batch);
+    if (batch.length < PAGE_SIZE) break;
+  }
+  return { data: rows, error: null };
+}
+
 async function queryToyotaTables(client: SupabaseClient) {
   return Promise.all([
     client
@@ -80,12 +101,16 @@ async function queryToyotaTables(client: SupabaseClient) {
       .select("id, model, year, available, reserved, status, updated_at")
       .order("updated_at", { ascending: false })
       .limit(200),
-    client.from("customers").select("id, status").limit(500),
-    client
-      .from("sales")
-      .select("id, reference, customer_name, vehicle_name, sale_date, status, amount")
-      .order("created_at", { ascending: false })
-      .limit(500),
+    fetchPaged<ToyotaCustomerRow>((from, to) =>
+      client.from("customers").select("id, status").order("id", { ascending: true }).range(from, to)
+    ),
+    fetchPaged<ToyotaSaleRow>((from, to) =>
+      client
+        .from("sales")
+        .select("id, reference, customer_name, vehicle_name, sale_date, status, amount")
+        .order("created_at", { ascending: false })
+        .range(from, to)
+    ),
     client
       .from("test_drives")
       .select("id, customer_name, vehicle_name, preferred_date, advisor_name, status")

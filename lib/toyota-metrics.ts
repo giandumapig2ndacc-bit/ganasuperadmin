@@ -74,6 +74,27 @@ export interface ToyotaPipelineStage extends PipelineStage {
   detail?: string;
 }
 
+export interface ToyotaMonthlyPoint {
+  month: string;
+  label: string;
+  revenue: number;
+  deals: number;
+}
+
+export interface ToyotaTopProduct {
+  name: string;
+  category: string;
+  units: number;
+  revenue: number;
+  orgName: string;
+}
+
+export interface ToyotaCategoryStat {
+  category: string;
+  units: number;
+  revenue: number;
+}
+
 export interface ToyotaLiveSnapshot {
   revenueCents: number;
   completedRevenue: number;
@@ -98,6 +119,9 @@ export interface ToyotaLiveSnapshot {
   summaryPanels: OrgSummaryPanel[];
   products: Product[];
   activities: ActivityLog[];
+  monthlyRevenue: ToyotaMonthlyPoint[];
+  topProducts: ToyotaTopProduct[];
+  categoryMix: ToyotaCategoryStat[];
 }
 
 export interface ToyotaLiveResult {
@@ -116,7 +140,16 @@ function fmtShortDate(iso: string | null): string {
   if (!iso) return "—";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  return d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "Asia/Manila" });
+}
+
+function resolveYearMonth(iso: string | null): string | null {
+  if (!iso) return null;
+  const direct = /^(\d{4})-(\d{2})/.exec(iso.trim());
+  if (direct) return `${direct[1]}-${direct[2]}`;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
 }
 
 function fmtRelativeAge(iso: string | null, nowMs: number): string {
@@ -321,6 +354,71 @@ export function computeToyotaSnapshot(
     created_at: a.created_at ?? new Date(nowMs).toISOString(),
   }));
 
+  const vehicleCategoryMap = new Map<string, string>();
+  for (const v of vehicles) {
+    const key = (v.model ?? "").trim().toLowerCase();
+    if (key && v.category) {
+      vehicleCategoryMap.set(key, v.category);
+    }
+  }
+
+  const resolveVehicleCategory = (vehicleName: string | null): string => {
+    const rawName = (vehicleName ?? "").trim().toLowerCase();
+    if (!rawName) return "Vehicle";
+    const stripped = rawName.replace(/^toyota\s+/, "");
+    return vehicleCategoryMap.get(rawName) ?? vehicleCategoryMap.get(stripped) ?? "Vehicle";
+  };
+
+  const monthAgg = new Map<string, { revenue: number; deals: number }>();
+  const productAgg = new Map<string, ToyotaTopProduct>();
+  const categoryAgg = new Map<string, ToyotaCategoryStat>();
+
+  for (const sale of completedSales) {
+    const amount = Math.max(0, Number(sale.amount ?? 0) || 0);
+    const ym = resolveYearMonth(sale.sale_date);
+    if (ym) {
+      const currMonth = monthAgg.get(ym) ?? { revenue: 0, deals: 0 };
+      currMonth.revenue += amount;
+      currMonth.deals += 1;
+      monthAgg.set(ym, currMonth);
+    }
+
+    const modelName = (sale.vehicle_name ?? "").trim() || "Toyota Vehicle";
+    const category = resolveVehicleCategory(modelName);
+    const currProd = productAgg.get(modelName) ?? {
+      name: modelName,
+      category,
+      units: 0,
+      revenue: 0,
+      orgName: "Toyota Dealership",
+    };
+    currProd.units += 1;
+    currProd.revenue += amount;
+    productAgg.set(modelName, currProd);
+
+    const currCat = categoryAgg.get(category) ?? { category, units: 0, revenue: 0 };
+    currCat.units += 1;
+    currCat.revenue += amount;
+    categoryAgg.set(category, currCat);
+  }
+
+  const monthlyRevenue: ToyotaMonthlyPoint[] = Array.from(monthAgg.entries())
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([month, stats]) => ({
+      month,
+      label: month,
+      revenue: stats.revenue,
+      deals: stats.deals,
+    }));
+
+  const topProducts: ToyotaTopProduct[] = Array.from(productAgg.values())
+    .sort((a, b) => b.units - a.units || b.revenue - a.revenue)
+    .slice(0, 8);
+
+  const categoryMix: ToyotaCategoryStat[] = Array.from(categoryAgg.values()).sort(
+    (a, b) => b.revenue - a.revenue || b.units - a.units
+  );
+
   const summaryPanels: OrgSummaryPanel[] = [
     {
       title: "Inventory health",
@@ -356,5 +454,8 @@ export function computeToyotaSnapshot(
     summaryPanels,
     products,
     activities,
+    monthlyRevenue,
+    topProducts,
+    categoryMix,
   };
 }

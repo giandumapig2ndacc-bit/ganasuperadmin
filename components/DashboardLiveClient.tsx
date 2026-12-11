@@ -1,214 +1,516 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
+import { OrgContributionDonut, RevenueOverTimeChart } from "@/components/CentralCharts";
 import { KpiCard } from "@/components/KpiCard";
 import { DoubleBezel } from "@/components/ui/DoubleBezel";
 import { LiveSyncBadge, useToyotaLive } from "@/components/ui/LiveSyncBadge";
 import { PillButton } from "@/components/ui/PillButton";
+import {
+  computeCentralDashboardData,
+  type DashboardPeriod,
+} from "@/lib/dashboard-analytics";
 import type { ToyotaLiveResult } from "@/lib/toyota-metrics";
-import { formatRevenueCompact, type ActivityLog, type Organization } from "@/lib/types";
+import {
+  formatPhp,
+  formatRevenueCompact,
+  type ActivityLog,
+  type Organization,
+  type Product,
+} from "@/lib/types";
 
 interface DashboardLiveClientProps {
+  adminFirstName: string;
+  toyotaOrgId: string | null;
   organizations: Organization[];
+  localProducts: Product[];
   activityLogs: ActivityLog[];
   initialToyotaLive: ToyotaLiveResult;
 }
 
 export function DashboardLiveClient({
+  adminFirstName,
+  toyotaOrgId,
   organizations,
+  localProducts,
   activityLogs,
   initialToyotaLive,
 }: DashboardLiveClientProps) {
   const { live, refreshing, refresh } = useToyotaLive(initialToyotaLive, true);
+  const [selectedOrgSlug, setSelectedOrgSlug] = useState<string>("ALL");
+  const [period, setPeriod] = useState<DashboardPeriod>("12m");
+  const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
+  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
 
-  const mergedOrganizations = useMemo(() => {
-    const snap = live?.connected ? live.snapshot : null;
-    if (!snap) return organizations;
-
-    return organizations.map((org) => {
-      if (org.slug !== "toyota-dealership") return org;
-      return {
-        ...org,
-        revenue_cents: snap.revenueCents,
-        customers_count: snap.customersCount,
-        closed_deals_count: snap.closedDealsCount,
-      };
-    });
-  }, [organizations, live]);
+  const dashboard = useMemo(
+    () =>
+      computeCentralDashboardData({
+        organizations,
+        localProducts,
+        toyotaLive: live,
+        selectedOrgSlug,
+        period,
+      }),
+    [organizations, localProducts, live, selectedOrgSlug, period]
+  );
 
   const mergedActivityLogs = useMemo(() => {
     const snap = live?.connected ? live.snapshot : null;
-    if (!snap || snap.activities.length === 0) return activityLogs;
-    return [...snap.activities.slice(0, 3), ...activityLogs].slice(0, 6);
-  }, [activityLogs, live]);
+    const baseLogs =
+      snap && toyotaOrgId
+        ? activityLogs.filter((log) => log.organization_id !== toyotaOrgId)
+        : activityLogs;
+    if (!snap || snap.activities.length === 0) return baseLogs.slice(0, 4);
+    return [...snap.activities.slice(0, 3), ...baseLogs].slice(0, 4);
+  }, [activityLogs, live, toyotaOrgId]);
 
-  const totalRevenueCents = mergedOrganizations.reduce((sum, org) => sum + org.revenue_cents, 0);
-  const totalCustomers = mergedOrganizations.reduce((sum, org) => sum + org.customers_count, 0);
-  const totalClosedDeals = mergedOrganizations.reduce((sum, org) => sum + org.closed_deals_count, 0);
-  const activeOrgsCount = mergedOrganizations.filter((org) => org.status === "ACTIVE").length;
+  const activeItem =
+    dashboard.topItems.find((i) => i.id === selectedItemId) ?? dashboard.topItems[0] ?? null;
+  const activeCat =
+    dashboard.categoryMix.find((c) => c.category === selectedCategory) ?? null;
 
-  const sortedByRevenue = [...mergedOrganizations].sort(
-    (a, b) => b.revenue_cents - a.revenue_cents
-  );
-  const maxRevenue = Math.max(1, ...sortedByRevenue.map((o) => o.revenue_cents));
+  function handleOrgChange(nextSlug: string) {
+    setSelectedOrgSlug(nextSlug);
+    setSelectedItemId(null);
+    setSelectedCategory(null);
+  }
 
   return (
     <>
-      <header className="animate-reveal flex flex-wrap items-end justify-between gap-4">
-        <div className="flex flex-col gap-2">
-          <span className="w-fit rounded-full bg-[#2e200f] px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#f5a524] ring-1 ring-[#f5a524]/25">
-            Command overview
-          </span>
-          <h1 className="text-[28px] font-semibold tracking-[-0.03em] text-[#f4f7fb] sm:text-[34px]">
-            Super Admin Dashboard
-          </h1>
-          <p className="text-[14px] font-normal text-[#91a0b7]">
-            Cross-organization performance •{" "}
-            {live?.connected
-              ? "Toyota Dealership live feed active"
-              : mergedActivityLogs[0]?.time_label === "Just now"
-              ? "Updated just now"
-              : mergedActivityLogs[0]?.time_label
-              ? `Last activity ${mergedActivityLogs[0].time_label} ago`
-              : "Live"}
-          </p>
-        </div>
+      {/* Executive Header & Global Organization Scope Selector */}
+      <header className="animate-reveal flex flex-col gap-4">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div className="flex flex-col gap-2">
+            <span className="w-fit rounded-full bg-[#2e200f] px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#f5a524] ring-1 ring-[#f5a524]/25">
+              Executive overview
+            </span>
+            <h1 className="text-[28px] font-semibold tracking-[-0.03em] text-[#f4f7fb] sm:text-[34px]">
+              Welcome, {adminFirstName}.
+            </h1>
+            <p className="text-[14px] font-normal text-[#91a0b7]">
+              {dashboard.selectedOrg
+                ? `Scoped performance for ${dashboard.selectedOrg.name}`
+                : "Cross-organization performance • Toyota Dealership live feed active"}
+            </p>
+          </div>
 
-        <LiveSyncBadge live={live} refreshing={refreshing} onRefresh={refresh} />
+          <div className="flex w-full flex-wrap items-center gap-2.5 lg:w-auto lg:justify-end">
+            <div className="relative flex w-full items-center sm:w-auto">
+              <select
+                id="dashboard-org-scope"
+                aria-label="Filter dashboard by organization"
+                value={selectedOrgSlug}
+                onChange={(e) => handleOrgChange(e.target.value)}
+                className="h-[36px] w-full cursor-pointer appearance-none rounded-full bg-[#0a1322] pl-3.5 pr-9 text-[12px] font-medium text-[#f4f7fb] ring-1 ring-white/[0.1] transition-colors hover:ring-[#f5a524]/40 focus:ring-[#f5a524]/60 focus:outline-none sm:w-auto"
+              >
+                <option value="ALL">All organizations</option>
+                {dashboard.mergedOrganizations.map((org) => (
+                  <option key={org.id} value={org.slug}>
+                    {org.name}
+                  </option>
+                ))}
+              </select>
+              <img
+                src="/icons/chevron-down.svg"
+                alt=""
+                width={11}
+                height={11}
+                className="pointer-events-none absolute right-3.5"
+              />
+            </div>
+
+            <LiveSyncBadge live={live} refreshing={refreshing} onRefresh={refresh} />
+          </div>
+        </div>
       </header>
 
-      {/* Asymmetrical Bento KPI Row */}
-      <section className="grid grid-cols-1 gap-4 xl:grid-cols-12">
+      {/* Row 1: 4 Executive KPI Cards */}
+      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <KpiCard
           featured
-          delayMs={60}
-          className="xl:col-span-5"
-          label="Total revenue"
-          value={formatRevenueCompact(totalRevenueCents)}
-          detail={
-            live?.connected && live.snapshot
-              ? `Toyota live: ${formatRevenueCompact(live.snapshot.revenueCents)}`
-              : "↑ 12.4% this month"
-          }
+          delayMs={50}
+          label={dashboard.selectedOrg ? `${dashboard.selectedOrg.name} revenue` : "Group revenue"}
+          value={formatRevenueCompact(dashboard.groupRevenueCents)}
+          detail={`${formatPhp(dashboard.exactRevenuePhp)} total`}
           icon="dollar-sign"
         />
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 xl:col-span-7">
-          <KpiCard
-            delayMs={110}
-            label="Total customers"
-            value={totalCustomers.toLocaleString("en-US")}
-            detail="Across all orgs"
-            icon="users"
-          />
-          <KpiCard
-            delayMs={160}
-            label="Closed deals"
-            value={totalClosedDeals.toLocaleString("en-US")}
-            detail={
-              live?.connected && live.snapshot
-                ? `${live.snapshot.closeRatePct}% Toyota close rate`
-                : "↑ 9.8% conversion"
-            }
-            icon="check-circle"
-          />
-          <KpiCard
-            delayMs={210}
-            label="Organizations"
-            value={`${activeOrgsCount} active`}
-            detail={live?.connected ? "1 live external sync" : "All systems healthy"}
-            icon="building-amber"
-          />
-        </div>
+        <KpiCard
+          delayMs={100}
+          label="Closed deals"
+          value={dashboard.closedDeals.toLocaleString("en-US")}
+          detail={
+            dashboard.toyotaCloseRatePct !== null
+              ? `${dashboard.toyotaCloseRatePct}% Toyota close rate`
+              : "Completed orders"
+          }
+          icon="check-circle"
+        />
+        <KpiCard
+          delayMs={150}
+          label="Customers"
+          value={dashboard.customers.toLocaleString("en-US")}
+          detail={
+            dashboard.selectedOrg
+              ? dashboard.selectedOrg.tagline
+              : `Across ${dashboard.mergedOrganizations.length} organizations`
+          }
+          icon="users"
+        />
+        <KpiCard
+          delayMs={200}
+          label="Average deal value"
+          value={formatRevenueCompact(dashboard.avgDealCents)}
+          detail="Revenue divided by deals"
+          icon="gauge"
+        />
       </section>
 
-      {/* Asymmetrical Bento Operations Row */}
+      {/* Row 2: Revenue Over Time + Organization Contribution Donut */}
       <section className="grid grid-cols-1 gap-4 xl:grid-cols-12">
         <DoubleBezel
-          style={{ animationDelay: "240ms" }}
-          className="animate-reveal xl:col-span-7"
-          innerClassName="flex flex-col justify-between gap-5 p-6"
+          style={{ animationDelay: "230ms" }}
+          className="animate-reveal min-w-0 xl:col-span-8"
+          innerClassName="flex flex-col justify-between gap-4 p-5 sm:p-6"
         >
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="text-[16px] font-semibold tracking-[-0.01em] text-[#f4f7fb]">
-              Revenue by organization
-            </h2>
-            <span className="font-mono text-[11px] text-[#607089]">PHP rollup</span>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#32d583]">
+                Sales performance
+              </p>
+              <h2 className="mt-1 text-[17px] font-semibold tracking-[-0.01em] text-[#f4f7fb]">
+                Revenue over time
+              </h2>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative flex items-center">
+                <select
+                  aria-label="Chart time period"
+                  value={period}
+                  onChange={(e) => setPeriod(e.target.value as DashboardPeriod)}
+                  className="h-[32px] cursor-pointer appearance-none rounded-full bg-[#060c18] pl-3 pr-8 text-[11.5px] font-medium text-[#f4f7fb] ring-1 ring-white/[0.1] focus:ring-[#f5a524]/60 focus:outline-none"
+                >
+                  <option value="6m">Last 6 months</option>
+                  <option value="12m">Last 12 months</option>
+                  <option value="all">All available</option>
+                </select>
+                <img
+                  src="/icons/chevron-down.svg"
+                  alt=""
+                  width={10}
+                  height={10}
+                  className="pointer-events-none absolute right-3"
+                />
+              </div>
+
+              {dashboard.selectedOrg && (
+                <button
+                  type="button"
+                  onClick={() => handleOrgChange("ALL")}
+                  className="cursor-pointer rounded-full bg-white/[0.04] px-3 py-1.5 text-[11px] font-medium text-[#f5a524] ring-1 ring-[#f5a524]/30 hover:bg-white/[0.08]"
+                >
+                  Reset scope
+                </button>
+              )}
+            </div>
           </div>
 
-          <div className="flex flex-col gap-5 py-2">
-            {sortedByRevenue.map((org, idx) => {
-              const pct = Math.max(8, Math.round((org.revenue_cents / maxRevenue) * 90));
-              return (
-                <div key={org.id} className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3.5">
-                  <div className="flex items-center justify-between gap-2 sm:w-[155px] sm:shrink-0">
-                    <span className="truncate text-[12px] font-medium text-[#91a0b7]">
-                      {org.name}
-                    </span>
-                    <span className="font-mono text-[12px] font-semibold tabular-nums text-[#f4f7fb] sm:hidden">
-                      {formatRevenueCompact(org.revenue_cents)}
-                    </span>
-                  </div>
-                  <div className="h-[9px] w-full overflow-hidden rounded-full bg-[#132138] ring-1 ring-white/[0.04] sm:flex-1">
-                    <div
-                      className="animate-bar h-[9px] rounded-full"
-                      style={{
-                        width: `${pct}%`,
-                        animationDelay: `${300 + idx * 80}ms`,
-                        backgroundColor: org.accent_color || "#f5a524",
-                      }}
-                    />
-                  </div>
-                  <span className="hidden w-[84px] shrink-0 text-right font-mono text-[12px] font-semibold tabular-nums text-[#f4f7fb] sm:block">
-                    {formatRevenueCompact(org.revenue_cents)}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
+          {dashboard.monthlySeries.length > 0 && (
+            <div className="flex flex-wrap items-baseline gap-2.5">
+              <span className="font-mono text-[22px] font-semibold tabular-nums text-[#f4f7fb]">
+                {formatRevenueCompact(Math.round(dashboard.periodRevenuePhp * 100))}
+              </span>
+              <span className="text-[12px] text-[#91a0b7]">
+                across {dashboard.monthlySeries.length} live{" "}
+                {dashboard.monthlySeries.length === 1 ? "month" : "months"}
+              </span>
+            </div>
+          )}
+
+          <RevenueOverTimeChart
+            series={dashboard.monthlySeries}
+            scopedOrgName={dashboard.selectedOrg?.name ?? null}
+          />
         </DoubleBezel>
 
         <DoubleBezel
-          style={{ animationDelay: "290ms" }}
-          className="animate-reveal xl:col-span-5"
-          innerClassName="flex flex-col gap-4 p-6"
+          style={{ animationDelay: "270ms" }}
+          className="animate-reveal min-w-0 xl:col-span-4"
+          innerClassName="flex flex-col justify-between gap-4 p-5 sm:p-6"
         >
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="text-[16px] font-semibold tracking-[-0.01em] text-[#f4f7fb]">
-              Recent activity
+          <div>
+            <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#32d583]">
+              Contribution
+            </p>
+            <h2 className="mt-1 text-[17px] font-semibold tracking-[-0.01em] text-[#f4f7fb]">
+              Revenue by organization
             </h2>
-            <span className="size-2 rounded-full bg-[#32d583]" />
+            <p className="mt-0.5 text-[11.5px] text-[#91a0b7]">
+              Select a segment or org to filter dashboard
+            </p>
           </div>
 
-          <div className="flex flex-col gap-2.5">
-            {mergedActivityLogs.map((log) => (
-              <div
-                key={log.id}
-                className="flex items-center gap-3 rounded-[12px] bg-white/[0.02] px-3 py-2.5 ring-1 ring-white/[0.04]"
-              >
-                <span
-                  className="size-[7px] shrink-0 rounded-full"
-                  style={{ backgroundColor: log.indicator_color || "#60a5fa" }}
-                />
-                <p className="min-w-0 flex-1 text-[11.5px] font-normal text-[#91a0b7]">
-                  {log.message}
-                </p>
-                <span className="shrink-0 font-mono text-[10px] text-[#607089]">
-                  {log.time_label}
+          <OrgContributionDonut
+            slices={dashboard.orgContribution}
+            totalRevenueCents={dashboard.mergedOrganizations.reduce(
+              (sum, o) => sum + o.revenue_cents,
+              0
+            )}
+            selectedSlug={selectedOrgSlug}
+            onSelectSlug={handleOrgChange}
+          />
+        </DoubleBezel>
+      </section>
+
+      {/* Row 3: Craft-Style 3-Column Analytics & Quick Insights */}
+      <section className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        {/* Top-selling items */}
+        <DoubleBezel
+          style={{ animationDelay: "300ms" }}
+          className="animate-reveal min-w-0"
+          innerClassName="flex flex-col justify-between gap-4 p-5 sm:p-6"
+        >
+          <div>
+            <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#32d583]">
+              Product performance
+            </p>
+            <h2 className="mt-1 text-[16px] font-semibold tracking-[-0.01em] text-[#f4f7fb]">
+              Top-selling items
+            </h2>
+            <p className="mt-0.5 text-[11.5px] text-[#91a0b7]">
+              Select any bar to inspect item sales
+            </p>
+          </div>
+
+          <div className="flex flex-col gap-3">
+            {dashboard.topItems.map((item, idx) => {
+              const selected = activeItem?.id === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setSelectedItemId(item.id)}
+                  className={`flex w-full cursor-pointer flex-col gap-1.5 rounded-[12px] p-2 text-left transition-colors ${
+                    selected ? "bg-white/[0.04] ring-1 ring-[#f5a524]/35" : "hover:bg-white/[0.025]"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2 text-[12px]">
+                    <span className="truncate font-medium text-[#f4f7fb]">
+                      <span className="mr-2 font-mono text-[10.5px] text-[#607089]">
+                        {String(idx + 1).padStart(2, "0")}
+                      </span>
+                      {item.name}
+                    </span>
+                    <span className="shrink-0 font-mono text-[11px] font-semibold text-[#91a0b7]">
+                      {item.unitsLabel}
+                    </span>
+                  </div>
+                  <div className="h-[6px] w-full overflow-hidden rounded-full bg-[#132138]">
+                    <div
+                      className="h-full rounded-full transition-all duration-300"
+                      style={{ width: `${item.pctOfTop}%`, backgroundColor: item.color }}
+                    />
+                  </div>
+                </button>
+              );
+            })}
+            {dashboard.topItems.length === 0 && (
+              <p className="py-6 text-center text-[12px] text-[#607089]">
+                No items recorded for this filter.
+              </p>
+            )}
+          </div>
+
+          {activeItem && (
+            <div className="rounded-[12px] bg-[#060c18] p-3 ring-1 ring-white/[0.06]">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#607089]">
+                Selected item • {activeItem.orgName}
+              </p>
+              <div className="mt-1 flex items-center justify-between gap-2">
+                <span className="truncate text-[12.5px] font-semibold text-[#f4f7fb]">
+                  {activeItem.name}
+                </span>
+                <span className="shrink-0 font-mono text-[12px] font-semibold text-[#f5a524]">
+                  {formatPhp(activeItem.revenuePhp)}
                 </span>
               </div>
-            ))}
+              <p className="mt-0.5 text-[11px] text-[#91a0b7]">
+                Category: {activeItem.category} • {activeItem.unitsLabel}
+              </p>
+            </div>
+          )}
+        </DoubleBezel>
+
+        {/* Category Mix */}
+        <DoubleBezel
+          style={{ animationDelay: "330ms" }}
+          className="animate-reveal min-w-0"
+          innerClassName="flex flex-col justify-between gap-4 p-5 sm:p-6"
+        >
+          <div>
+            <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#32d583]">
+              Category mix
+            </p>
+            <h2 className="mt-1 text-[16px] font-semibold tracking-[-0.01em] text-[#f4f7fb]">
+              Revenue by category
+            </h2>
+            <p className="mt-0.5 text-[11.5px] text-[#91a0b7]">
+              Select a category to inspect share
+            </p>
+          </div>
+
+          <div className="flex flex-col gap-3">
+            {dashboard.categoryMix.map((cat) => {
+              const selected = activeCat?.category === cat.category;
+              return (
+                <button
+                  key={cat.category}
+                  type="button"
+                  onClick={() =>
+                    setSelectedCategory(selected ? null : cat.category)
+                  }
+                  className={`flex w-full cursor-pointer flex-col gap-1.5 rounded-[12px] p-2 text-left transition-colors ${
+                    selected ? "bg-white/[0.04] ring-1 ring-[#f5a524]/35" : "hover:bg-white/[0.025]"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2 text-[12px]">
+                    <span className="truncate font-medium text-[#f4f7fb]">{cat.category}</span>
+                    <span className="shrink-0 font-mono text-[11.5px] font-semibold tabular-nums text-[#f4f7fb]">
+                      {formatRevenueCompact(Math.round(cat.revenuePhp * 100))}
+                    </span>
+                  </div>
+                  <div className="h-[6px] w-full overflow-hidden rounded-full bg-[#132138]">
+                    <div
+                      className="h-full rounded-full transition-all duration-300"
+                      style={{ width: `${cat.pctOfTop}%`, backgroundColor: cat.color }}
+                    />
+                  </div>
+                  <span className="font-mono text-[10px] text-[#607089]">{cat.unitsLabel}</span>
+                </button>
+              );
+            })}
+            {dashboard.categoryMix.length === 0 && (
+              <p className="py-6 text-center text-[12px] text-[#607089]">
+                No category breakdown available.
+              </p>
+            )}
+          </div>
+
+          <div className="rounded-[12px] bg-[#060c18] px-3 py-2.5 text-[11.5px] text-[#91a0b7] ring-1 ring-white/[0.06]">
+            {activeCat ? (
+              <span>
+                <strong className="text-[#f4f7fb]">{activeCat.category}:</strong>{" "}
+                {formatPhp(activeCat.revenuePhp)} across {activeCat.unitsLabel}
+              </span>
+            ) : (
+              <span>Click a category above for exact peso totals</span>
+            )}
+          </div>
+        </DoubleBezel>
+
+        {/* Quick Insights + Live Activity */}
+        <DoubleBezel
+          style={{ animationDelay: "360ms" }}
+          className="animate-reveal min-w-0"
+          innerClassName="flex flex-col justify-between gap-4 p-5 sm:p-6"
+        >
+          <div className="flex flex-col gap-3">
+            <div>
+              <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#32d583]">
+                Quick insights
+              </p>
+              <h2 className="mt-1 text-[16px] font-semibold tracking-[-0.01em] text-[#f4f7fb]">
+                Performance highlights
+              </h2>
+            </div>
+
+            <div className="flex flex-col gap-2">
+              {dashboard.highlights.leadingOrg && (
+                <div className="rounded-[12px] bg-[#060c18] px-3.5 py-2.5 ring-1 ring-white/[0.05]">
+                  <p className="text-[10px] uppercase tracking-[0.14em] text-[#607089]">
+                    Leading organization
+                  </p>
+                  <p className="mt-0.5 text-[13px] font-semibold text-[#f4f7fb]">
+                    {dashboard.highlights.leadingOrg.name}
+                  </p>
+                  <p className="font-mono text-[11px] text-[#f5a524]">
+                    {formatRevenueCompact(dashboard.highlights.leadingOrg.revenueCents)} (
+                    {dashboard.highlights.leadingOrg.pct.toFixed(1)}%)
+                  </p>
+                </div>
+              )}
+
+              {dashboard.highlights.leadingCategory && (
+                <div className="rounded-[12px] bg-[#060c18] px-3.5 py-2.5 ring-1 ring-white/[0.05]">
+                  <p className="text-[10px] uppercase tracking-[0.14em] text-[#607089]">
+                    Leading category
+                  </p>
+                  <p className="mt-0.5 text-[13px] font-semibold text-[#f4f7fb]">
+                    {dashboard.highlights.leadingCategory.category}
+                  </p>
+                  <p className="font-mono text-[11px] text-[#32d583]">
+                    {formatPhp(dashboard.highlights.leadingCategory.revenuePhp)}
+                  </p>
+                </div>
+              )}
+
+              {dashboard.highlights.bestSellingItem && (
+                <div className="rounded-[12px] bg-[#060c18] px-3.5 py-2.5 ring-1 ring-white/[0.05]">
+                  <p className="text-[10px] uppercase tracking-[0.14em] text-[#607089]">
+                    Top-performing item
+                  </p>
+                  <p className="mt-0.5 truncate text-[13px] font-semibold text-[#f4f7fb]">
+                    {dashboard.highlights.bestSellingItem.name}
+                  </p>
+                  <p className="font-mono text-[11px] text-[#91a0b7]">
+                    {dashboard.highlights.bestSellingItem.unitsLabel} •{" "}
+                    {formatPhp(dashboard.highlights.bestSellingItem.revenuePhp)}
+                  </p>
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="border-t border-white/[0.06] pt-3">
+            <div className="mb-2 flex items-center justify-between">
+              <span className="text-[10.5px] font-semibold uppercase tracking-[0.16em] text-[#91a0b7]">
+                Recent activity
+              </span>
+              <span className="size-2 rounded-full bg-[#32d583]" />
+            </div>
+            <div className="flex flex-col gap-2">
+              {mergedActivityLogs.map((log) => (
+                <div
+                  key={log.id}
+                  className="flex items-center gap-2.5 rounded-[10px] bg-white/[0.02] px-2.5 py-2 ring-1 ring-white/[0.04]"
+                >
+                  <span
+                    className="size-[6px] shrink-0 rounded-full"
+                    style={{ backgroundColor: log.indicator_color || "#60a5fa" }}
+                  />
+                  <p className="min-w-0 flex-1 truncate text-[11px] text-[#91a0b7]">
+                    {log.message}
+                  </p>
+                  <span className="shrink-0 font-mono text-[10px] text-[#607089]">
+                    {log.time_label}
+                  </span>
+                </div>
+              ))}
+            </div>
           </div>
         </DoubleBezel>
       </section>
 
-      {/* Organization Bento Cards */}
+      {/* Row 4: Organization Quick-Jump Cards */}
       <section className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {mergedOrganizations.map((org, idx) => {
+        {dashboard.mergedOrganizations.map((org, idx) => {
           const isLiveToyota = org.slug === "toyota-dealership" && live?.connected;
+          const isScoped = selectedOrgSlug === org.slug;
           return (
             <DoubleBezel
               key={org.id}
-              style={{ animationDelay: `${340 + idx * 60}ms` }}
+              tone={isScoped ? "amber" : "default"}
+              style={{ animationDelay: `${390 + idx * 55}ms` }}
               className="animate-reveal min-w-0 transition-transform duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] hover:-translate-y-0.5"
               innerClassName="flex min-w-0 flex-col justify-between gap-5 p-5"
             >
