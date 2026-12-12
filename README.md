@@ -6,7 +6,6 @@ Multi-organization Super Admin dashboard built with Next.js 16 (App Router), Tai
 
 1. Install dependencies:
    ```bash
-   cd superadmin
    npm install
    ```
 
