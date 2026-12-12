@@ -521,7 +521,7 @@ export function OlapExplorerClient({
           featured
           delayMs={50}
           label="Completed revenue"
-          value={formatRevenueCompact(Number(totals?.completed_revenue_php ?? 0))}
+          value={formatRevenueCompact(Math.round(Number(totals?.completed_revenue_php ?? 0) * 100))}
           detail={
             lastGrowthPct !== null
               ? `${formatOlapMeasure("completed_revenue_php", Number(totals?.completed_revenue_php ?? 0))} · ${lastGrowthPct >= 0 ? "+" : ""}${lastGrowthPct}% ${config.compare}`
