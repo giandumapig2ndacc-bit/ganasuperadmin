@@ -1,3 +1,5 @@
+import { fmtPhp } from "./live-format.ts";
+
 export type IconKey = "factory" | "wrench" | "car" | "building";
 
 export interface OrgKpi {
@@ -96,6 +98,4 @@ export function formatRevenueCompact(cents: number): string {
   return `₱${Math.round(pesos).toLocaleString("en-US")}`;
 }
 
-export function formatPhp(amount: number): string {
-  return `₱${Math.round(amount).toLocaleString("en-US")}`;
-}
+export const formatPhp = fmtPhp;

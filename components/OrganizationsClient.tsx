@@ -53,10 +53,11 @@ export function OrganizationsClient({
     };
     const feed = feedBySlug[slug];
     if (!feed) return null;
-    const connected = Boolean(feed.connected);
+    const isCached = Boolean(feed.stale && feed.snapshot);
+    const connected = Boolean(feed.connected) && !isCached;
     return {
       connected,
-      statusLabel: connected ? "LIVE" : "OFFLINE",
+      statusLabel: connected ? "LIVE" : isCached ? "CACHED" : "OFFLINE",
       adminUrl: feed.adminUrl,
       adminLabel: meta.shortAdminLabel,
     };

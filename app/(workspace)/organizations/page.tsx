@@ -1,5 +1,4 @@
 import { Suspense } from "react";
-import { redirect } from "next/navigation";
 import { OrganizationsClient } from "@/components/OrganizationsClient";
 import { WorkspaceSkeleton } from "@/components/WorkspaceSkeleton";
 import { getAnyCachedFoodSnapshot, pingFoodConnection } from "@/lib/food";
@@ -7,19 +6,24 @@ import { getAnyCachedHardwareSnapshot, pingHardwareConnection } from "@/lib/hard
 import { loadDbSnapshots } from "@/lib/snapshot-cache";
 import { requireWorkspaceContext } from "@/lib/supabase/server";
 import { getAnyCachedToyotaSnapshot, pingToyotaConnection } from "@/lib/toyota";
+import type { ToyotaLiveResult } from "@/lib/toyota-metrics";
+
+function pickCached(
+  mem: ToyotaLiveResult | null,
+  db: ToyotaLiveResult | undefined
+): ToyotaLiveResult | null {
+  if (mem?.connected) return mem;
+  if (db) return db;
+  return mem;
+}
 
 async function OrganizationsContent() {
-  const { supabase, profile, isSuperAdmin, organizations } = await requireWorkspaceContext();
-
-  if (!isSuperAdmin) {
-    const ownOrg = organizations.find((o) => o.id === profile.organization_id);
-    redirect(ownOrg ? `/orgs/${ownOrg.slug}` : "/login");
-  }
+  const { supabase, organizations } = await requireWorkspaceContext();
 
   const dbCache = await loadDbSnapshots(supabase);
-  const cachedToyota = getAnyCachedToyotaSnapshot() ?? dbCache.get("toyota-dealership");
-  const cachedHardware = getAnyCachedHardwareSnapshot() ?? dbCache.get("hardware-services");
-  const cachedFood = getAnyCachedFoodSnapshot() ?? dbCache.get("the-hungry-moon");
+  const cachedToyota = pickCached(getAnyCachedToyotaSnapshot(), dbCache.get("toyota-dealership"));
+  const cachedHardware = pickCached(getAnyCachedHardwareSnapshot(), dbCache.get("hardware-services"));
+  const cachedFood = pickCached(getAnyCachedFoodSnapshot(), dbCache.get("the-hungry-moon"));
 
   const [toyotaLive, hardwareLive, foodLive] = await Promise.all([
     cachedToyota ? Promise.resolve(cachedToyota) : pingToyotaConnection(),

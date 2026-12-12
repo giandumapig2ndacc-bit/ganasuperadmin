@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { authorizeSuperAdminLiveAccess } from "@/lib/external-supabase";
 import { saveDbSnapshot } from "@/lib/snapshot-cache";
 import { createClient } from "@/lib/supabase/server";
@@ -22,7 +22,7 @@ export async function handleLiveJsonResponse(
 
   const result = await fetchSnapshot(auth.orgId);
   if (result.connected && result.snapshot) {
-    void saveDbSnapshot(supabase, orgSlug, result);
+    after(() => saveDbSnapshot(supabase, orgSlug, result));
   }
   return NextResponse.json(result, {
     headers: { "Cache-Control": "no-store" },

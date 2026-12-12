@@ -36,7 +36,7 @@ export function useLiveFeed(
       if (res.ok) {
         const data = (await res.json()) as ToyotaLiveResult;
         setLive((prev) => mergeLiveUpdate(prev, data));
-        if (!data.connected) setStreamStatus("offline");
+        setStreamStatus((prev) => (!data.connected ? "offline" : prev === "offline" ? "live" : prev));
       } else {
         setStreamStatus("offline");
         setLive((prev) =>
@@ -55,6 +55,17 @@ export function useLiveFeed(
       }
     } catch (err) {
       if ((err as { name?: string })?.name === "AbortError") return;
+      setStreamStatus("offline");
+      setLive((prev) =>
+        prev
+          ? {
+              ...prev,
+              stale: Boolean(prev.snapshot),
+              connected: Boolean(prev.snapshot),
+              error: "Network error while refreshing live feed.",
+            }
+          : prev
+      );
     } finally {
       if (reqId === seqRef.current) {
         setRefreshing(false);
@@ -80,7 +91,7 @@ export function useLiveFeed(
       try {
         const data = JSON.parse((event as MessageEvent).data) as ToyotaLiveResult;
         setLive((prev) => mergeLiveUpdate(prev, data));
-        if (!data.connected) setStreamStatus("offline");
+        setStreamStatus((prev) => (!data.connected ? "offline" : prev === "offline" ? "live" : prev));
       } catch {
         // Ignore malformed snapshot frame.
       }
@@ -150,11 +161,11 @@ export function LiveSyncBadge({
   const prefix = feedName ? `${feedName} · ` : "";
   const isStaleCache = Boolean(live.stale && live.snapshot);
   const label = !live.connected && !isStaleCache
-    ? `${feedName ?? "Toyota"} sync offline`
+    ? `${feedName ?? "Live"} sync offline`
     : isStaleCache
     ? `${prefix}Cached · ${timeLabel}`
     : streamStatus === "offline"
-    ? `${feedName ?? "Toyota"} sync offline`
+    ? `${feedName ?? "Live"} sync offline`
     : streamStatus === "reconnecting"
     ? `${prefix}Reconnecting...`
     : streamStatus === "connecting"

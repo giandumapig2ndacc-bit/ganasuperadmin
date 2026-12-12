@@ -176,6 +176,7 @@ export function OrgWorkspaceClient({
             streamStatus={streamStatus}
             refreshing={refreshing}
             onRefresh={refresh}
+            feedName={feedName}
             adminLabel={adminLabel}
           />
         )}

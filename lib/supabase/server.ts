@@ -43,20 +43,21 @@ export const requireWorkspaceContext = cache(async () => {
     redirect("/login");
   }
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("id, email, full_name, role, organization_id")
-    .eq("id", user.id)
-    .single<Profile>();
+  const [{ data: profile }, { data: orgs }] = await Promise.all([
+    supabase
+      .from("profiles")
+      .select("id, email, full_name, role, organization_id")
+      .eq("id", user.id)
+      .single<Profile>(),
+    supabase
+      .from("organizations")
+      .select("*")
+      .order("created_at", { ascending: true }),
+  ]);
 
   if (!profile) {
     redirect("/login");
   }
-
-  const { data: orgs } = await supabase
-    .from("organizations")
-    .select("*")
-    .order("created_at", { ascending: true });
 
   return {
     supabase,

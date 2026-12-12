@@ -1,8 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import {
-  authorizeSuperAdminLiveAccess,
-  createExternalSupabaseConnector,
-} from "@/lib/external-supabase";
+import { createExternalSupabaseConnector } from "@/lib/external-supabase";
 import {
   computeToyotaSnapshot,
   fetchPagedRows,
@@ -35,10 +32,6 @@ export const getToyotaRealtimeConfig = connector.getRealtimeConfig;
 
 export function pingToyotaConnection(): Promise<ToyotaLiveResult> {
   return connector.pingTable("vehicles");
-}
-
-export function authorizeToyotaAccess(supabase: SupabaseClient) {
-  return authorizeSuperAdminLiveAccess(supabase, "toyota-dealership");
 }
 
 async function queryToyotaTables(client: SupabaseClient) {

@@ -8,14 +8,18 @@ interface SnapshotCacheRow {
   fetched_at: string;
 }
 
+const lastSavedKeyBySlug = new Map<string, string>();
+
 export async function loadDbSnapshots(
-  supabase: SupabaseClient
+  supabase: SupabaseClient,
+  slug?: string
 ): Promise<Map<string, ToyotaLiveResult>> {
   const map = new Map<string, ToyotaLiveResult>();
   try {
-    const { data, error } = await supabase
+    const query = supabase
       .from("subsidiary_snapshots")
       .select("slug, admin_url, snapshot, fetched_at");
+    const { data, error } = slug ? await query.eq("slug", slug) : await query;
     if (error || !data) return map;
 
     for (const row of data as SnapshotCacheRow[]) {
@@ -40,8 +44,11 @@ export async function saveDbSnapshot(
   result: ToyotaLiveResult
 ): Promise<void> {
   if (!result.connected || !result.snapshot) return;
+  // Deduplicate identical writes across concurrent SSE tabs sharing one broadcast.
+  if (lastSavedKeyBySlug.get(slug) === result.fetchedAt) return;
+  lastSavedKeyBySlug.set(slug, result.fetchedAt);
   try {
-    await supabase.from("subsidiary_snapshots").upsert(
+    const { error } = await supabase.from("subsidiary_snapshots").upsert(
       {
         slug,
         admin_url: result.adminUrl,
@@ -51,8 +58,13 @@ export async function saveDbSnapshot(
       },
       { onConflict: "slug" }
     );
+    if (error && lastSavedKeyBySlug.get(slug) === result.fetchedAt) {
+      lastSavedKeyBySlug.delete(slug);
+    }
   } catch {
-    // Never break live rendering if cache persistence fails.
+    if (lastSavedKeyBySlug.get(slug) === result.fetchedAt) {
+      lastSavedKeyBySlug.delete(slug);
+    }
   }
 }
 

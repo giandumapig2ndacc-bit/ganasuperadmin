@@ -1,10 +1,10 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { authorizeSuperAdminCheck } from "@/lib/routing";
+import { authorizeSuperAdminCheck } from "./routing.ts";
 import {
   createToyotaBroadcastHub,
   type ToyotaLiveResult,
   type ToyotaRealtimeEvent,
-} from "@/lib/toyota-metrics";
+} from "./toyota-metrics.ts";
 
 export interface ExternalConnectorConfig {
   urlEnvKey: string;
@@ -39,18 +39,28 @@ export async function authorizeSuperAdminLiveAccess(
 const EXTERNAL_FETCH_TIMEOUT_MS = 5_000;
 const FAILURE_COOLDOWN_MS = 15_000;
 
-function fetchWithTimeout(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
-  const controller = new AbortController();
-  const timer = setTimeout(
-    () => controller.abort(new DOMException("Upstream request timed out after 5s", "AbortError")),
-    EXTERNAL_FETCH_TIMEOUT_MS
-  );
-  // AbortError (not TimeoutError) ensures @supabase/postgrest-js does not retry 3x with backoff.
-  const signal = init?.signal
-    ? AbortSignal.any([init.signal, controller.signal])
-    : controller.signal;
-  return fetch(input, { ...init, signal }).finally(() => clearTimeout(timer));
+export function createFetchWithTimeout(
+  timeoutMs = EXTERNAL_FETCH_TIMEOUT_MS,
+  fetchImpl: typeof fetch = fetch
+) {
+  return (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    const controller = new AbortController();
+    const timer = setTimeout(
+      () =>
+        controller.abort(
+          new DOMException(`Upstream request timed out after ${Math.round(timeoutMs / 1000)}s`, "AbortError")
+        ),
+      timeoutMs
+    );
+    // AbortError (not TimeoutError) ensures @supabase/postgrest-js does not retry 3x with backoff.
+    const signal = init?.signal
+      ? AbortSignal.any([init.signal, controller.signal])
+      : controller.signal;
+    return fetchImpl(input, { ...init, signal }).finally(() => clearTimeout(timer));
+  };
 }
+
+const fetchWithTimeout = createFetchWithTimeout();
 
 export function createExternalSupabaseConnector(cfg: ExternalConnectorConfig) {
   // shortcut: in-memory token cache per Node instance; set *_SUPABASE_SERVICE_ROLE_KEY to skip cold-start sign-ins on serverless
@@ -295,13 +305,9 @@ export function createExternalSupabaseConnector(cfg: ExternalConnectorConfig) {
   return {
     getAdminUrl,
     getRealtimeConfig,
-    getClient,
     pingTable,
-    hasCachedToken,
-    clearToken,
     getCachedSnapshot,
     getAnyCachedSnapshot,
-    setCachedSnapshot,
     runSnapshot,
   };
 }
