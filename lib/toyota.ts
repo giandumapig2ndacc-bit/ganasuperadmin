@@ -163,25 +163,16 @@ export async function authorizeToyotaAccess(
     return { ok: false, status: 401, error: "Unauthorized" };
   }
 
-  if (user.app_metadata?.role === "super_admin") {
-    const { data: toyotaOrg } = await supabase
-      .from("organizations")
-      .select("id")
-      .eq("slug", "toyota-dealership")
-      .maybeSingle();
-    return { ok: true, toyotaOrgId: toyotaOrg?.id };
-  }
-
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("organization_id, organizations(slug)")
-    .eq("id", user.id)
-    .single();
-  const orgData = profile?.organizations as unknown as { slug: string } | null;
-  if (orgData?.slug !== "toyota-dealership") {
+  if (user.app_metadata?.role !== "super_admin") {
     return { ok: false, status: 403, error: "Forbidden" };
   }
-  return { ok: true, toyotaOrgId: profile?.organization_id ?? undefined };
+
+  const { data: toyotaOrg } = await supabase
+    .from("organizations")
+    .select("id")
+    .eq("slug", "toyota-dealership")
+    .maybeSingle();
+  return { ok: true, toyotaOrgId: toyotaOrg?.id };
 }
 
 export async function pingToyotaConnection(): Promise<ToyotaLiveResult> {

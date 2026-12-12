@@ -1,19 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { isSuperAdminRoute, resolveRouteRedirect } from "@/lib/routing";
-
-async function getOrgSlug(
-  supabase: ReturnType<typeof createServerClient>,
-  userId: string
-): Promise<string | null> {
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("organizations(slug)")
-    .eq("id", userId)
-    .single();
-  const orgData = profile?.organizations as unknown as { slug: string } | null;
-  return orgData?.slug ?? null;
-}
+import { resolveRouteRedirect } from "@/lib/routing";
 
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
@@ -42,20 +29,12 @@ export async function proxy(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   const pathname = request.nextUrl.pathname;
-  const role = (user?.app_metadata?.role as string | undefined) ?? "org_admin";
-
-  const needsOrgSlug =
-    Boolean(user) &&
-    role !== "super_admin" &&
-    (pathname === "/login" || pathname === "/" || isSuperAdminRoute(pathname));
-
-  const orgSlug = user && needsOrgSlug ? await getOrgSlug(supabase, user.id) : null;
+  const role = user?.app_metadata?.role as string | undefined;
 
   const target = resolveRouteRedirect({
     pathname,
     isAuthenticated: Boolean(user),
     role,
-    orgSlug,
   });
 
   if (target) {

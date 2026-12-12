@@ -6,15 +6,6 @@ import { DoubleBezel } from "@/components/ui/DoubleBezel";
 import { PillButton } from "@/components/ui/PillButton";
 import { createClient } from "@/lib/supabase/client";
 
-const SHOW_DEMO_LOGIN = process.env.NEXT_PUBLIC_ENABLE_DEMO_LOGIN === "true";
-
-const DEMO_ACCOUNTS = [
-  { label: "Super Admin (Alex)", email: "alex@systemdesign.io" },
-  { label: "Food Mfg Admin (Maya)", email: "maya@foodmfg.com" },
-  { label: "Hardware Admin (Daniel)", email: "daniel@hardwaresvc.com" },
-  { label: "Toyota Admin (Priya)", email: "priya@toyotadealer.com" },
-];
-
 export default function LoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState("");
@@ -39,28 +30,14 @@ export default function LoginPage() {
       return;
     }
 
-    const role = data.user.app_metadata?.role;
-    if (role === "super_admin") {
-      router.push("/dashboard");
-      router.refresh();
-      return;
-    }
-
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("organizations(slug)")
-      .eq("id", data.user.id)
-      .single();
-
-    const orgData = profile?.organizations as unknown as { slug: string } | null;
-    if (!orgData?.slug) {
+    if (data.user.app_metadata?.role !== "super_admin") {
       await supabase.auth.signOut();
-      setError("No organization is assigned to this account. Contact a Super Admin.");
+      setError("Access restricted to Super Admin accounts only.");
       setLoading(false);
       return;
     }
 
-    router.push(`/orgs/${orgData.slug}`);
+    router.push("/dashboard");
     router.refresh();
   }
 
@@ -143,7 +120,7 @@ export default function LoginPage() {
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="alex@systemdesign.io"
+                    placeholder="giandumapig@gmail.com"
                     className="w-full bg-transparent text-[13px] text-[#f4f7fb] placeholder-[#607089] focus:outline-none"
                   />
                 </div>
@@ -181,36 +158,6 @@ export default function LoginPage() {
             </div>
           </form>
         </DoubleBezel>
-
-        {/* Demo Role Switcher (only shown when NEXT_PUBLIC_ENABLE_DEMO_LOGIN=true) */}
-        {SHOW_DEMO_LOGIN && (
-          <div
-            className="animate-reveal mt-5 flex w-full max-w-[440px] flex-wrap items-center justify-center gap-2"
-            style={{ animationDelay: "200ms" }}
-          >
-            {DEMO_ACCOUNTS.map((acc) => {
-              const selected = email === acc.email;
-              return (
-                <button
-                  key={acc.email}
-                  type="button"
-                  onClick={() => {
-                    setEmail(acc.email);
-                    setPassword(process.env.NEXT_PUBLIC_DEMO_PASSWORD ?? "");
-                    setError(null);
-                  }}
-                  className={`cursor-pointer rounded-full px-3 py-1.5 text-[11px] font-medium transition-all duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] active:scale-[0.97] ${
-                    selected
-                      ? "bg-[#2e200f] text-[#f5a524] ring-1 ring-[#f5a524]/40"
-                      : "bg-white/[0.03] text-[#91a0b7] ring-1 ring-white/[0.07] hover:bg-white/[0.07] hover:text-[#f4f7fb]"
-                  }`}
-                >
-                  {acc.label}
-                </button>
-              );
-            })}
-          </div>
-        )}
       </section>
     </div>
   );

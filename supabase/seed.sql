@@ -6,11 +6,8 @@ declare
   v_hw_id   uuid := '11111111-1111-4111-8111-111111111102';
   v_toy_id  uuid := '11111111-1111-4111-8111-111111111103';
 
-  v_alex_id   uuid := '22222222-2222-4222-8222-222222222201';
-  v_maya_id   uuid := '22222222-2222-4222-8222-222222222202';
-  v_daniel_id uuid := '22222222-2222-4222-8222-222222222203';
-  v_priya_id  uuid := '22222222-2222-4222-8222-222222222204';
-  v_pw text := extensions.crypt('SuperAdmin123!', extensions.gen_salt('bf'));
+  v_gian_id uuid := '22222222-2222-4222-8222-222222222210';
+  v_pw text := extensions.crypt('SuperAdmin2026!', extensions.gen_salt('bf'));
 begin
   -- Organizations
   insert into public.organizations (
@@ -130,56 +127,31 @@ begin
       (v_toy_id, 'Toyota Dealership added 12 vehicles to inventory', '#60a5fa', '2h', now() - interval '2 hours');
   end if;
 
-  -- Demo Auth Users (password: SuperAdmin123!)
+  -- Super Admin Auth User
   insert into auth.users (
     instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
     raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
     confirmation_token, email_change, email_change_token_new, recovery_token,
     is_sso_user, is_anonymous
-  ) values
-  (
-    '00000000-0000-0000-0000-000000000000', v_alex_id, 'authenticated', 'authenticated',
-    'alex@systemdesign.io', v_pw, now(),
+  ) values (
+    '00000000-0000-0000-0000-000000000000', v_gian_id, 'authenticated', 'authenticated',
+    'giandumapig@gmail.com', v_pw, now(),
     '{"provider":"email","providers":["email"],"role":"super_admin"}'::jsonb,
-    '{"full_name":"Alex Morgan"}'::jsonb,
-    now(), now(), '', '', '', '', false, false
-  ),
-  (
-    '00000000-0000-0000-0000-000000000000', v_maya_id, 'authenticated', 'authenticated',
-    'maya@foodmfg.com', v_pw, now(),
-    '{"provider":"email","providers":["email"],"role":"org_admin"}'::jsonb,
-    '{"full_name":"Maya Chen"}'::jsonb,
-    now(), now(), '', '', '', '', false, false
-  ),
-  (
-    '00000000-0000-0000-0000-000000000000', v_daniel_id, 'authenticated', 'authenticated',
-    'daniel@hardwaresvc.com', v_pw, now(),
-    '{"provider":"email","providers":["email"],"role":"org_admin"}'::jsonb,
-    '{"full_name":"Daniel Ortiz"}'::jsonb,
-    now(), now(), '', '', '', '', false, false
-  ),
-  (
-    '00000000-0000-0000-0000-000000000000', v_priya_id, 'authenticated', 'authenticated',
-    'priya@toyotadealer.com', v_pw, now(),
-    '{"provider":"email","providers":["email"],"role":"org_admin"}'::jsonb,
-    '{"full_name":"Priya Shah"}'::jsonb,
+    '{"full_name":"Gian Dumapig"}'::jsonb,
     now(), now(), '', '', '', '', false, false
   )
   on conflict (id) do nothing;
 
   insert into auth.identities (
     id, user_id, identity_data, provider, provider_id, last_sign_in_at, created_at, updated_at
-  ) values
-  (gen_random_uuid(), v_alex_id, jsonb_build_object('sub', v_alex_id::text, 'email', 'alex@systemdesign.io'), 'email', v_alex_id::text, now(), now(), now()),
-  (gen_random_uuid(), v_maya_id, jsonb_build_object('sub', v_maya_id::text, 'email', 'maya@foodmfg.com'), 'email', v_maya_id::text, now(), now(), now()),
-  (gen_random_uuid(), v_daniel_id, jsonb_build_object('sub', v_daniel_id::text, 'email', 'daniel@hardwaresvc.com'), 'email', v_daniel_id::text, now(), now(), now()),
-  (gen_random_uuid(), v_priya_id, jsonb_build_object('sub', v_priya_id::text, 'email', 'priya@toyotadealer.com'), 'email', v_priya_id::text, now(), now(), now())
+  ) values (
+    gen_random_uuid(), v_gian_id,
+    jsonb_build_object('sub', v_gian_id::text, 'email', 'giandumapig@gmail.com'),
+    'email', v_gian_id::text, now(), now(), now()
+  )
   on conflict do nothing;
 
   insert into public.profiles (id, email, full_name, role, organization_id) values
-    (v_alex_id, 'alex@systemdesign.io', 'Alex Morgan', 'super_admin', null),
-    (v_maya_id, 'maya@foodmfg.com', 'Maya Chen', 'org_admin', v_food_id),
-    (v_daniel_id, 'daniel@hardwaresvc.com', 'Daniel Ortiz', 'org_admin', v_hw_id),
-    (v_priya_id, 'priya@toyotadealer.com', 'Priya Shah', 'org_admin', v_toy_id)
+    (v_gian_id, 'giandumapig@gmail.com', 'Gian Dumapig', 'super_admin', null)
   on conflict (id) do nothing;
 end $$;

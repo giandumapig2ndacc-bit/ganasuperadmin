@@ -39,7 +39,7 @@ export const requireWorkspaceContext = cache(async () => {
     data: { user },
   } = await supabase.auth.getUser();
 
-  if (!user) {
+  if (!user || user.app_metadata?.role !== "super_admin") {
     redirect("/login");
   }
 
@@ -62,7 +62,7 @@ export const requireWorkspaceContext = cache(async () => {
     supabase,
     user,
     profile,
-    isSuperAdmin: user.app_metadata?.role === "super_admin",
+    isSuperAdmin: true,
     organizations: (orgs ?? []) as Organization[],
   };
 });

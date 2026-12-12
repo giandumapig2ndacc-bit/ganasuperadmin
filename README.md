@@ -13,9 +13,6 @@ Multi-organization Super Admin dashboard built with Next.js 16 (App Router), Tai
    ```env
    NEXT_PUBLIC_SUPABASE_URL=https://<your-project-ref>.supabase.co
    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<your-publishable-key>
-   # Optional: enable quick-fill demo account buttons locally only
-   NEXT_PUBLIC_ENABLE_DEMO_LOGIN=true
-   NEXT_PUBLIC_DEMO_PASSWORD=SuperAdmin123!
 
    # Server-only Toyota Dealership live KPI connection (never prefix with NEXT_PUBLIC_)
    TOYOTA_SUPABASE_URL=https://<toyota-project-ref>.supabase.co
@@ -34,11 +31,9 @@ Multi-organization Super Admin dashboard built with Next.js 16 (App Router), Tai
    npm run dev
    ```
 
-## Seeded Demo Accounts
+## Super Admin Account
 
-Password for all seeded demo accounts: `SuperAdmin123!`
+Access is restricted to Super Admin credentials only:
 
-- **Super Admin:** `alex@systemdesign.io`
-- **Food Manufacturing Admin:** `maya@foodmfg.com`
-- **Hardware Services Admin:** `daniel@hardwaresvc.com`
-- **Toyota Dealership Admin:** `priya@toyotadealer.com`
+- **Super Admin:** `giandumapig@gmail.com` (`Gian Dumapig`)
+- **Initial Password (seeded):** `SuperAdmin2026!` (rotate in Supabase Authentication after first sign-in)

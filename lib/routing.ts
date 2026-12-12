@@ -26,27 +26,16 @@ export function resolveRouteRedirect(input: {
   pathname: string;
   isAuthenticated: boolean;
   role?: string;
-  orgSlug?: string | null;
 }): string | null {
-  const { pathname, isAuthenticated, role, orgSlug } = input;
+  const { pathname, isAuthenticated, role } = input;
+  const isSuperAdmin = isAuthenticated && role === "super_admin";
 
-  if (!isAuthenticated) {
+  if (!isSuperAdmin) {
     return pathname === "/" || isProtectedRoute(pathname) ? "/login" : null;
   }
 
-  const isSuperAdmin = role === "super_admin";
-  const orgTarget = orgSlug ? `/orgs/${orgSlug}` : null;
-
-  if (pathname === "/login") {
-    return isSuperAdmin ? "/dashboard" : orgTarget;
-  }
-
-  if (pathname === "/") {
-    return isSuperAdmin ? "/dashboard" : orgTarget ?? "/login";
-  }
-
-  if (!isSuperAdmin && isSuperAdminRoute(pathname)) {
-    return orgTarget ?? "/login";
+  if (pathname === "/login" || pathname === "/") {
+    return "/dashboard";
   }
 
   return null;
