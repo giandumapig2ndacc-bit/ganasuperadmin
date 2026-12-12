@@ -126,7 +126,7 @@ export interface OlapFacets {
 export interface OlapQueryResult {
   rows: OlapRow[];
   totals: OlapRow;
-  facets: OlapFacets;
+  facets: OlapFacets | null;
   meta: {
     row_dims: OlapDimId[];
     col_dims: OlapDimId[];
@@ -194,10 +194,29 @@ const num = (v: unknown) => {
   return Number.isFinite(n) ? Math.max(0, n) : 0;
 };
 const round2 = (v: number) => Math.round(v * 100) / 100;
+const todayManila = () => resolveManilaDay(new Date().toISOString()) ?? "2026-12-01";
+
+function allocateIntegersByWeight(total: number, weights: number[]): number[] {
+  if (weights.length === 0) return [];
+  const cleanTotal = Math.max(0, Math.round(total));
+  const sum = weights.reduce((s, w) => s + Math.max(0, w), 0);
+  if (cleanTotal === 0 || sum <= 0) return weights.map(() => 0);
+
+  const exact = weights.map((w) => (Math.max(0, w) / sum) * cleanTotal);
+  const floors = exact.map((v) => Math.floor(v));
+  let remainder = cleanTotal - floors.reduce((s, v) => s + v, 0);
+  const order = exact
+    .map((v, idx) => ({ idx, frac: v - floors[idx] }))
+    .sort((a, b) => b.frac - a.frac);
+  for (let i = 0; i < remainder; i++) {
+    floors[order[i].idx] += 1;
+  }
+  return floors;
+}
 
 export function normalizeToyotaForOlap(
   raw: ToyotaRawData,
-  fallbackDate = "2026-12-01"
+  fallbackDate = todayManila()
 ): OlapStagingRow[] {
   const vehicles = raw.vehicles ?? [];
   const sales = raw.sales ?? [];
@@ -270,7 +289,7 @@ export function normalizeToyotaForOlap(
 
 export function normalizeHardwareForOlap(
   raw: HardwareRawData,
-  fallbackDate = "2026-12-01"
+  fallbackDate = todayManila()
 ): OlapStagingRow[] {
   const catById = new Map((raw.categories ?? []).map((c) => [c.id, c.name]));
   const prodById = new Map((raw.products ?? []).map((p) => [p.id, p]));
@@ -392,7 +411,7 @@ export function normalizeHardwareForOlap(
 
 export function normalizeFoodForOlap(
   raw: FoodRawData,
-  fallbackDate = "2026-12-01"
+  fallbackDate = todayManila()
 ): OlapStagingRow[] {
   const rows: OlapStagingRow[] = [];
   const statDates = new Set<string>();
@@ -456,9 +475,13 @@ export function normalizeFoodForOlap(
 
     const catSum = catEntries.reduce((s, [, v]) => s + num(v), 0);
     const scale = catSum > 0 && rev > 0 ? rev / catSum : 1;
+    const catRevs = catEntries.map(([, amount]) => round2(num(amount) * scale));
+    const orderShares = allocateIntegersByWeight(ord, catRevs);
 
-    catEntries.forEach(([catName, amount], idx) => {
-      const catRev = round2(num(amount) * scale);
+    catEntries.forEach(([catName], idx) => {
+      const catRev = catRevs[idx];
+      const catOrders = orderShares[idx] ?? 0;
+      const catRefund = catSum > 0 ? round2((refunds * catRev) / Math.max(1, rev)) : 0;
       rows.push({
         source_row_key: `food:daily:${dayStr}:${catName}`,
         org_slug: "the-hungry-moon",
@@ -482,9 +505,9 @@ export function normalizeFoodForOlap(
         revenue_php: catRev,
         completed_revenue_php: catRev,
         pipeline_revenue_php: 0,
-        quantity: idx === 0 ? ord : 0,
-        order_count_weight: idx === 0 ? ord : 0,
-        refund_or_void_php: idx === 0 ? refunds : 0,
+        quantity: catOrders,
+        order_count_weight: catOrders,
+        refund_or_void_php: catRefund,
         cost_php: foodCostPct > 0 ? round2((catRev * foodCostPct) / 100) : null,
       });
     });
@@ -724,14 +747,18 @@ export function buildPivotMatrix(result: OlapQueryResult): PivotMatrix {
     }
 
     const rowLabels = rowDims.map((d) => getDimLabel(row, d));
-    const rowKey = rowLabels.join("||") + (row.is_subtotal ? "::sub" : "");
+    // A cross-tab row total has col_dims = null while all row_dims are present; merge it with its detail cells.
+    const rowIsSubtotal =
+      colDims.length > 0
+        ? rowDims.some((d) => row[d] === null || row[d] === undefined)
+        : Boolean(row.is_subtotal);
+    const rowKey = rowLabels.join("||") + (rowIsSubtotal ? "::sub" : "");
     let entry = rowMap.get(rowKey);
     if (!entry) {
       entry = {
         rowKey,
         labels: rowLabels,
-        isSubtotal: Boolean(row.is_subtotal && colDims.length === 0) ||
-          (colDims.length > 0 && rowDims.some((d) => row[d] === null || row[d] === undefined)),
+        isSubtotal: rowIsSubtotal,
         isGrandTotal: false,
         cells: {},
         metrics: {},
@@ -823,10 +850,44 @@ export function pivotMatrixToAoa(matrix: PivotMatrix): (string | number)[][] {
   return aoa;
 }
 
+function neutralizeSpreadsheetCell(v: string | number): string {
+  if (typeof v === "number") return Number.isFinite(v) ? String(v) : "";
+  const s = String(v ?? "");
+  return /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+}
+
 export function aoaToCsv(aoa: (string | number)[][]): string {
   const escapeCell = (v: string | number) => {
-    const s = String(v ?? "");
+    const s = neutralizeSpreadsheetCell(v);
     return /[",\r\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s;
   };
   return aoa.map((row) => row.map(escapeCell).join(",")).join("\r\n");
+}
+
+export function aoaToExcelXml(aoa: (string | number)[][], sheetName = "Sales Cube"): string {
+  const escXml = (s: string) =>
+    s
+      .replaceAll("&", "&amp;")
+      .replaceAll("<", "&lt;")
+      .replaceAll(">", "&gt;")
+      .replaceAll('"', "&quot;");
+  const rowsXml = aoa
+    .map((row) => {
+      const cellsXml = row
+        .map((cell) => {
+          if (typeof cell === "number" && Number.isFinite(cell)) {
+            return `<Cell><Data ss:Type="Number">${cell}</Data></Cell>`;
+          }
+          return `<Cell><Data ss:Type="String">${escXml(neutralizeSpreadsheetCell(cell))}</Data></Cell>`;
+        })
+        .join("");
+      return `<Row>${cellsXml}</Row>`;
+    })
+    .join("");
+  return (
+    `<?xml version="1.0" encoding="UTF-8"?>` +
+    `<?mso-application progid="Excel.Sheet"?>` +
+    `<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">` +
+    `<Worksheet ss:Name="${escXml(sheetName)}"><Table>${rowsXml}</Table></Worksheet></Workbook>`
+  );
 }

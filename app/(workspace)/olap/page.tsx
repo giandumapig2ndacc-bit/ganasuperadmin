@@ -21,7 +21,7 @@ async function OlapContent() {
   const { supabase } = await requireWorkspaceContext();
 
   const [queryRes, meta] = await Promise.all([
-    executeOlapQuery(supabase, DEFAULT_OLAP_CONFIG),
+    executeOlapQuery(supabase, DEFAULT_OLAP_CONFIG, true),
     loadOlapMetadata(supabase),
   ]);
 

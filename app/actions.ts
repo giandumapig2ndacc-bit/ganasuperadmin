@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { isSuperAdminUser, isValidSlug, parseCreateOrgInput, readOnlyErrorForSlug } from "@/lib/routing";
+import { OLAP_DIMENSIONS, OLAP_MEASURES } from "@/lib/olap-etl";
 import { createClient } from "@/lib/supabase/server";
 
 export interface ActionResult {
@@ -295,10 +296,50 @@ export async function saveOlapViewAction(
 
   const clean = name.trim();
   if (!clean) return { ok: false, error: "View name is required." };
+  if (clean.length > 80) return { ok: false, error: "View name must be 80 characters or less." };
+
+  const allowedDims = new Set<string>(OLAP_DIMENSIONS.map((d) => d.id));
+  const allowedMeasures = new Set<string>(OLAP_MEASURES.map((m) => m.id));
+  const rawMeasures = Array.isArray(config?.measures)
+    ? config.measures.filter((m): m is string => typeof m === "string" && allowedMeasures.has(m))
+    : [];
+  const rawRowDims = Array.isArray(config?.row_dims)
+    ? config.row_dims.filter((d): d is string => typeof d === "string" && allowedDims.has(d))
+    : [];
+  const rawColDims = Array.isArray(config?.col_dims)
+    ? config.col_dims.filter((d): d is string => typeof d === "string" && allowedDims.has(d))
+    : [];
+
+  if (rawMeasures.length === 0 || rawRowDims.length + rawColDims.length === 0) {
+    return { ok: false, error: "View must include at least one valid measure and dimension." };
+  }
+
+  const sanitizedConfig = {
+    measures: rawMeasures,
+    row_dims: rawRowDims,
+    col_dims: rawColDims,
+    filters:
+      config?.filters && typeof config.filters === "object" && !Array.isArray(config.filters)
+        ? config.filters
+        : {},
+    mode: config?.mode === "cube" ? "cube" : "rollup",
+    top_n: typeof config?.top_n === "number" && Number.isFinite(config.top_n) ? config.top_n : null,
+    compare:
+      config?.compare === "MoM" || config?.compare === "QoQ" || config?.compare === "YoY"
+        ? config.compare
+        : "",
+    chartType:
+      config?.chartType === "line" ||
+      config?.chartType === "stacked" ||
+      config?.chartType === "pie"
+        ? config.chartType
+        : "bar",
+    heatmap: Boolean(config?.heatmap),
+  };
 
   const { data, error } = await guard.supabase
     .from("sa_olap_saved_views")
-    .insert({ name: clean, config })
+    .insert({ name: clean, config: sanitizedConfig })
     .select("id")
     .single();
 

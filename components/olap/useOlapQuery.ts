@@ -15,6 +15,7 @@ export function useOlapQuery(
 ) {
   const [config, setConfig] = useState<OlapQueryConfig>(initialConfig);
   const [result, setResult] = useState<OlapQueryResult | null>(initialResult);
+  const [facets, setFacets] = useState(initialResult?.facets ?? {});
   const [lastRun, setLastRun] = useState<OlapRefreshRun | null>(initialLastRun);
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -23,7 +24,7 @@ export function useOlapQuery(
   const seqRef = useRef(0);
   const skipFirstRef = useRef(Boolean(initialResult));
 
-  const runQuery = useCallback(async (cfg: OlapQueryConfig) => {
+  const runQuery = useCallback(async (cfg: OlapQueryConfig, includeFacets = false) => {
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
@@ -35,7 +36,7 @@ export function useOlapQuery(
       const res = await fetch("/api/olap/query", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(cfg),
+        body: JSON.stringify({ ...cfg, include_facets: includeFacets }),
         signal: controller.signal,
       });
       if (reqId !== seqRef.current) return;
@@ -44,7 +45,9 @@ export function useOlapQuery(
         setError(body?.error ?? `OLAP query failed (${res.status})`);
         return;
       }
-      setResult(body as OlapQueryResult);
+      const typed = body as OlapQueryResult;
+      if (typed.facets) setFacets(typed.facets);
+      setResult(typed);
     } catch (err) {
       if ((err as { name?: string })?.name === "AbortError") return;
       setError("Network error while querying sales cube.");
@@ -89,7 +92,7 @@ export function useOlapQuery(
         subsidiary_status: body.subsidiary_status ?? {},
         duration_ms: Number(body.duration_ms ?? 0),
       });
-      await runQuery(config);
+      await runQuery(config, true);
       return {
         ok: true,
         factRows: Number(body.fact_rows ?? 0),
@@ -108,6 +111,7 @@ export function useOlapQuery(
     config,
     setConfig,
     result,
+    facets,
     lastRun,
     loading,
     refreshing,

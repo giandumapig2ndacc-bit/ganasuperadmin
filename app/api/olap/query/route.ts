@@ -14,14 +14,14 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: check.error }, { status: check.status });
   }
 
-  let body: Partial<OlapQueryConfig> = {};
+  let body: Partial<OlapQueryConfig> & { include_facets?: boolean } = {};
   try {
-    body = (await request.json()) as Partial<OlapQueryConfig>;
+    body = (await request.json()) as Partial<OlapQueryConfig> & { include_facets?: boolean };
   } catch {
     return NextResponse.json({ error: "Invalid JSON query payload." }, { status: 400 });
   }
 
-  const res = await executeOlapQuery(supabase, body);
+  const res = await executeOlapQuery(supabase, body, Boolean(body.include_facets));
   if (!res.ok) {
     return NextResponse.json({ error: res.error }, { status: 400 });
   }

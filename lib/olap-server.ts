@@ -31,18 +31,31 @@ export async function runOlapCubeRefresh(supabase: SupabaseClient): Promise<{
   error?: string;
 }> {
   const startedAt = Date.now();
-  const [toyotaRaw, hardwareRaw, foodRaw, dbSnapshots, existingStaging] = await Promise.all([
-    fetchToyotaRawData(),
-    fetchHardwareRawData(),
-    fetchFoodRawData(),
-    loadDbSnapshots(supabase),
-    supabase.from("sa_etl_staging_sales").select("org_slug"),
-  ]);
+  const [toyotaRaw, hardwareRaw, foodRaw, dbSnapshots, toyotaCnt, hardwareCnt, foodCnt] =
+    await Promise.all([
+      fetchToyotaRawData(),
+      fetchHardwareRawData(),
+      fetchFoodRawData(),
+      loadDbSnapshots(supabase),
+      supabase
+        .from("sa_etl_staging_sales")
+        .select("*", { count: "exact", head: true })
+        .eq("org_slug", "toyota-dealership"),
+      supabase
+        .from("sa_etl_staging_sales")
+        .select("*", { count: "exact", head: true })
+        .eq("org_slug", "hardware-services"),
+      supabase
+        .from("sa_etl_staging_sales")
+        .select("*", { count: "exact", head: true })
+        .eq("org_slug", "the-hungry-moon"),
+    ]);
 
-  const stagedCountByOrg = new Map<string, number>();
-  for (const r of (existingStaging.data ?? []) as { org_slug: string }[]) {
-    stagedCountByOrg.set(r.org_slug, (stagedCountByOrg.get(r.org_slug) ?? 0) + 1);
-  }
+  const stagedCountByOrg = new Map<string, number>([
+    ["toyota-dealership", toyotaCnt.count ?? 0],
+    ["hardware-services", hardwareCnt.count ?? 0],
+    ["the-hungry-moon", foodCnt.count ?? 0],
+  ]);
 
   const subsidiaryStatus: Record<string, OlapSubsidiarySyncEntry> = {};
 
@@ -148,7 +161,8 @@ export async function runOlapCubeRefresh(supabase: SupabaseClient): Promise<{
 
 export async function executeOlapQuery(
   supabase: SupabaseClient,
-  config: Partial<OlapQueryConfig>
+  config: Partial<OlapQueryConfig>,
+  includeFacets = false
 ): Promise<{ ok: true; data: OlapQueryResult } | { ok: false; error: string }> {
   const { data, error } = await supabase.rpc("olap_query", {
     measures: config.measures?.length
@@ -157,7 +171,7 @@ export async function executeOlapQuery(
     row_dims: config.row_dims ?? ["org_name"],
     col_dims: config.col_dims ?? [],
     filters: config.filters ?? {},
-    level: { mode: config.mode ?? "rollup" },
+    level: { mode: config.mode ?? "rollup", include_facets: includeFacets },
     top_n: config.top_n ?? null,
     compare: config.compare || null,
   });

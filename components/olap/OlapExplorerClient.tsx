@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
-import * as XLSX from "xlsx";
 import { deleteOlapViewAction, saveOlapViewAction } from "@/app/actions";
 import { KpiCard } from "@/components/KpiCard";
 import { OlapLinkedChart } from "@/components/olap/OlapLinkedChart";
@@ -11,6 +10,7 @@ import { PillButton } from "@/components/ui/PillButton";
 import { useToast } from "@/components/ui/ToastProvider";
 import {
   aoaToCsv,
+  aoaToExcelXml,
   buildPivotMatrix,
   formatOlapMeasure,
   OLAP_DIMENSIONS,
@@ -37,6 +37,19 @@ interface OlapExplorerClientProps {
   initialLastRun: OlapRefreshRun | null;
   initialSavedViews: OlapSavedView[];
 }
+
+const PIVOT_COL_DIMS: OlapDimId[] = [
+  "year",
+  "quarter",
+  "month",
+  "sector",
+  "org_name",
+  "category",
+  "customer_segment",
+  "channel",
+  "payment_method",
+  "status_group",
+];
 
 const SLICE_FACETS: { dim: OlapDimId; label: string }[] = [
   { dim: "org_name", label: "Organization" },
@@ -65,6 +78,7 @@ export function OlapExplorerClient({
     config,
     setConfig,
     result,
+    facets,
     lastRun,
     loading,
     refreshing,
@@ -80,7 +94,6 @@ export function OlapExplorerClient({
   const [isPending, startTransition] = useTransition();
 
   const matrix = useMemo(() => (result ? buildPivotMatrix(result) : null), [result]);
-  const facets = result?.facets ?? {};
   const totals = result?.totals;
 
   const firstRowDim = config.row_dims[0];
@@ -257,13 +270,16 @@ export function OlapExplorerClient({
     URL.revokeObjectURL(url);
   }
 
-  function handleExportXlsx() {
+  function handleExportExcel() {
     if (!matrix) return;
-    const aoa = pivotMatrixToAoa(matrix);
-    const ws = XLSX.utils.aoa_to_sheet(aoa);
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "Sales Cube");
-    XLSX.writeFile(wb, `sales-cube-${new Date().toISOString().slice(0, 10)}.xlsx`);
+    const xml = aoaToExcelXml(pivotMatrixToAoa(matrix), "Sales Cube");
+    const blob = new Blob([xml], { type: "application/vnd.ms-excel;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `sales-cube-${new Date().toISOString().slice(0, 10)}.xls`;
+    a.click();
+    URL.revokeObjectURL(url);
   }
 
   function getHeatmapStyle(val: number | null) {
@@ -347,11 +363,11 @@ export function OlapExplorerClient({
             </button>
             <button
               type="button"
-              onClick={handleExportXlsx}
+              onClick={handleExportExcel}
               disabled={!matrix || matrix.rows.length === 0}
               className="cursor-pointer rounded-full bg-white/[0.05] px-3.5 py-2 text-[11.5px] font-semibold text-[#f4f7fb] ring-1 ring-white/[0.1] hover:bg-white/[0.09] disabled:opacity-50"
             >
-              Export XLSX
+              Export Excel
             </button>
           </div>
         </div>
@@ -497,7 +513,8 @@ export function OlapExplorerClient({
               Column dimensions (Pivot · {config.col_dims.length})
             </span>
             <div className="flex flex-wrap gap-1.5">
-              {OLAP_DIMENSIONS.slice(0, 12).map((d) => {
+              {PIVOT_COL_DIMS.map((id) => {
+                const d = OLAP_DIMENSIONS.find((x) => x.id === id)!;
                 const active = config.col_dims.includes(d.id);
                 return (
                   <button
