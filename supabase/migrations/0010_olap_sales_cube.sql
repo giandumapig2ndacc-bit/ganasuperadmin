@@ -446,7 +446,7 @@ begin
   on conflict (status_group, raw_status) do nothing;
 
   -- 2. Atomically rebuild fact table
-  delete from public.sa_etl_fact_sales;
+  truncate table public.sa_etl_fact_sales restart identity;
 
   insert into public.sa_etl_fact_sales (
     source_row_key,
