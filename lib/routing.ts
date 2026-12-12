@@ -36,17 +36,58 @@ export function authorizeSuperAdminCheck(
   return { ok: true };
 }
 
+export interface LiveFeedMeta {
+  feedName: string;
+  adminLabel: string;
+  shortAdminLabel: string;
+  eyebrow: string;
+  streamUrl: string;
+  refreshUrl: string;
+  defaultTableTitle: string;
+  readOnlyError: string;
+}
+
+export const LIVE_FEEDS: Record<string, LiveFeedMeta> = {
+  "the-hungry-moon": {
+    feedName: "Hungry Moon",
+    adminLabel: "Open Hungry Moon Admin",
+    shortAdminLabel: "Hungry Moon Admin",
+    eyebrow: "Live culinary store feed",
+    streamUrl: "/api/live/food/stream",
+    refreshUrl: "/api/live/food",
+    defaultTableTitle: "Live orders, bookings & POs",
+    readOnlyError: "The Hungry Moon is a live read-only feed. Make changes inside Hungry Moon Admin.",
+  },
+  "hardware-services": {
+    feedName: "Iron Stock",
+    adminLabel: "Open Iron Stock Admin",
+    shortAdminLabel: "Iron Stock Admin",
+    eyebrow: "Live hardware store feed",
+    streamUrl: "/api/live/hardware/stream",
+    refreshUrl: "/api/live/hardware",
+    defaultTableTitle: "Recent orders & stock movements",
+    readOnlyError:
+      "Hardware Services (Iron Stock) is a live read-only feed. Make changes inside Iron Stock Admin.",
+  },
+  "toyota-dealership": {
+    feedName: "Toyota Dealership",
+    adminLabel: "Open Toyota Admin",
+    shortAdminLabel: "Toyota Admin",
+    eyebrow: "Live dealership feed",
+    streamUrl: "/api/live/toyota/stream",
+    refreshUrl: "/api/live/toyota",
+    defaultTableTitle: "Recent sales & test drives",
+    readOnlyError:
+      "Toyota Dealership is a live read-only feed. Make changes inside Toyota Admin.",
+  },
+};
+
+export function getLiveFeedMeta(slug?: string | null): LiveFeedMeta | null {
+  return slug ? LIVE_FEEDS[slug] ?? null : null;
+}
+
 export function readOnlyErrorForSlug(slug?: string | null): string | null {
-  if (slug === "the-hungry-moon") {
-    return "The Hungry Moon is a live read-only feed. Make changes inside Hungry Moon Admin.";
-  }
-  if (slug === "toyota-dealership") {
-    return "Toyota Dealership is a live read-only feed. Make changes inside Toyota Admin.";
-  }
-  if (slug === "hardware-services") {
-    return "Hardware Services (Iron Stock) is a live read-only feed. Make changes inside Iron Stock Admin.";
-  }
-  return null;
+  return getLiveFeedMeta(slug)?.readOnlyError ?? null;
 }
 
 export function resolveRouteRedirect(input: {

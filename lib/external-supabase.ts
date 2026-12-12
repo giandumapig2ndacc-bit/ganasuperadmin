@@ -258,7 +258,7 @@ export function createExternalRealtimeSubscriber(opts: {
   channelName: string;
   tables: readonly string[];
   getRealtimeConfig: (forceRefresh?: boolean) => Promise<
-    { url: string; apiKey: string; accessToken: string } | { error: string }
+    { url: string; apiKey: string; accessToken: string; expiresAtMs?: number } | { error: string }
   >;
   fetchSnapshot: (orgId?: string) => Promise<ToyotaLiveResult>;
 }) {
@@ -322,15 +322,17 @@ export function createExternalRealtimeSubscriber(opts: {
           }
         });
 
-        const refreshTimer = setInterval(async () => {
-          const nextCfg = await opts.getRealtimeConfig(true);
-          if (!closed && !("error" in nextCfg)) {
-            await rtClient.realtime.setAuth(nextCfg.accessToken);
-          }
-        }, 40 * 60_000);
+        const refreshTimer = cfg.expiresAtMs
+          ? setInterval(async () => {
+              const nextCfg = await opts.getRealtimeConfig(true);
+              if (!closed && !("error" in nextCfg)) {
+                await rtClient.realtime.setAuth(nextCfg.accessToken);
+              }
+            }, 40 * 60_000)
+          : null;
 
         cleanupAttempt = () => {
-          clearInterval(refreshTimer);
+          if (refreshTimer) clearInterval(refreshTimer);
           void rtClient.removeChannel(channel);
           void rtClient.realtime.disconnect();
         };

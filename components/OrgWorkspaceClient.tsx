@@ -14,6 +14,7 @@ import { ModalShell } from "@/components/ui/ModalShell";
 import { PillButton } from "@/components/ui/PillButton";
 import { useToast } from "@/components/ui/ToastProvider";
 import { useWorkspaceRealtime } from "@/components/ui/useWorkspaceRealtime";
+import { getLiveFeedMeta } from "@/lib/routing";
 import type { ToyotaLiveResult, ToyotaPipelineStage } from "@/lib/toyota-metrics";
 import type { Organization, OrgRecord, PipelineStage } from "@/lib/types";
 
@@ -37,29 +38,12 @@ export function OrgWorkspaceClient({
   const [isPending, startTransition] = useTransition();
   const { pushToast } = useToast();
 
-  const isHardwareWorkspace = organization.slug === "hardware-services";
-  const isFoodWorkspace = organization.slug === "the-hungry-moon";
-  const isLiveWorkspace = Boolean(initialLiveFeed);
-  const streamUrl = isHardwareWorkspace
-    ? "/api/live/hardware/stream"
-    : isFoodWorkspace
-    ? "/api/live/food/stream"
-    : "/api/live/toyota/stream";
-  const refreshUrl = isHardwareWorkspace
-    ? "/api/live/hardware"
-    : isFoodWorkspace
-    ? "/api/live/food"
-    : "/api/live/toyota";
-  const feedName = isHardwareWorkspace
-    ? "Iron Stock"
-    : isFoodWorkspace
-    ? "Hungry Moon"
-    : "Toyota Dealership";
-  const adminLabel = isHardwareWorkspace
-    ? "Open Iron Stock Admin"
-    : isFoodWorkspace
-    ? "Open Hungry Moon Admin"
-    : "Open Toyota Admin";
+  const liveMeta = getLiveFeedMeta(organization.slug);
+  const isLiveWorkspace = Boolean(initialLiveFeed && liveMeta);
+  const streamUrl = liveMeta?.streamUrl ?? "/api/live/toyota/stream";
+  const refreshUrl = liveMeta?.refreshUrl ?? "/api/live/toyota";
+  const feedName = liveMeta?.feedName ?? organization.name;
+  const adminLabel = liveMeta?.adminLabel ?? "Open Admin";
 
   const { live, streamStatus, refreshing, refresh } = useLiveFeed(
     streamUrl,
@@ -75,12 +59,8 @@ export function OrgWorkspaceClient({
   const activeKpis = liveSnap ? liveSnap.kpis : isLiveWorkspace ? [] : organization.kpis;
   const activeTableTitle = liveSnap
     ? liveSnap.tableTitle
-    : isLiveWorkspace
-    ? isHardwareWorkspace
-      ? "Recent orders & stock movements"
-      : isFoodWorkspace
-      ? "Live orders, bookings & POs"
-      : "Recent sales & test drives"
+    : isLiveWorkspace && liveMeta
+    ? liveMeta.defaultTableTitle
     : organization.table_title;
   const rawColumns = liveSnap ? liveSnap.tableColumns : organization.table_columns;
   const columns =
@@ -180,13 +160,7 @@ export function OrgWorkspaceClient({
       <header className="animate-reveal flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-2">
           <span className="w-fit rounded-full bg-[#2e200f] px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#f5a524] ring-1 ring-[#f5a524]/25">
-            {isReadOnlyLive
-              ? isHardwareWorkspace
-                ? "Live hardware store feed"
-                : isFoodWorkspace
-                ? "Live culinary store feed"
-                : "Live dealership feed"
-              : "Organization workspace"}
+            {isReadOnlyLive && liveMeta ? liveMeta.eyebrow : "Organization workspace"}
           </span>
           <h1 className="text-[28px] font-semibold tracking-[-0.03em] text-[#f4f7fb] sm:text-[34px]">
             {organization.dashboard_title}

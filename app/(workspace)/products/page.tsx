@@ -2,10 +2,10 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { ProductsCatalogClient } from "@/components/ProductsCatalogClient";
 import { WorkspaceSkeleton } from "@/components/WorkspaceSkeleton";
-import { fetchFoodSnapshot } from "@/lib/food";
-import { fetchHardwareSnapshot } from "@/lib/hardware";
+import { getRecentOrFreshFoodSnapshot } from "@/lib/food";
+import { getRecentOrFreshHardwareSnapshot } from "@/lib/hardware";
 import { requireWorkspaceContext } from "@/lib/supabase/server";
-import { fetchToyotaSnapshot } from "@/lib/toyota";
+import { getRecentOrFreshToyotaSnapshot } from "@/lib/toyota";
 import type { Product } from "@/lib/types";
 
 async function ProductsContent() {
@@ -27,9 +27,9 @@ async function ProductsContent() {
       .select("*, organizations(name, slug)")
       .order("created_at", { ascending: true })
       .limit(200),
-    fetchToyotaSnapshot(toyotaOrgId),
-    fetchHardwareSnapshot(hardwareOrgId),
-    fetchFoodSnapshot(foodOrgId),
+    getRecentOrFreshToyotaSnapshot(toyotaOrgId, 30_000),
+    getRecentOrFreshHardwareSnapshot(hardwareOrgId, 30_000),
+    getRecentOrFreshFoodSnapshot(foodOrgId, 30_000),
   ]);
 
   return (

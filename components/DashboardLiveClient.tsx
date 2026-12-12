@@ -239,8 +239,8 @@ export function DashboardLiveClient({
                   refreshing={refreshingFood}
                   onRefresh={refreshFood}
                   feedName="Hungry Moon"
-                  adminLabel="Hungry Moon"
                   showRefresh={false}
+                  showAdminLink={false}
                 />
                 <LiveSyncBadge
                   live={hardwareLive}
@@ -248,8 +248,8 @@ export function DashboardLiveClient({
                   refreshing={refreshingHardware}
                   onRefresh={refreshHardware}
                   feedName="Iron Stock"
-                  adminLabel="Iron Stock"
                   showRefresh={false}
+                  showAdminLink={false}
                 />
                 <LiveSyncBadge
                   live={toyotaLive}
@@ -257,8 +257,8 @@ export function DashboardLiveClient({
                   refreshing={refreshingToyota}
                   onRefresh={refreshToyota}
                   feedName="Toyota"
-                  adminLabel="Toyota"
                   showRefresh={false}
+                  showAdminLink={false}
                 />
                 <button
                   type="button"

@@ -123,7 +123,9 @@ export function RevenueOverTimeChart({ series, scopedOrgName }: RevenueOverTimeC
           {bars.map((bar, idx) => {
             const isSelected = inspected.month === bar.month;
             const showXLabel =
-              idx === 0 || idx === bars.length - 1 || idx % labelStep === 0;
+              idx === 0 ||
+              idx === bars.length - 1 ||
+              (idx % labelStep === 0 && bars.length - 1 - idx >= Math.ceil(labelStep / 2));
             return (
               <g key={bar.month}>
                 {isSelected && (

@@ -247,7 +247,10 @@ export function computeCentralDashboardData(input: {
   const maxCatRev = Math.max(1, ...sortedCats.map((c) => c.revenuePhp));
   const categoryMix: CategoryStat[] = sortedCats.map((c, idx) => ({
     category: c.category,
-    unitsLabel: `${c.units} ${c.units === 1 ? "item" : "items"}`,
+    unitsLabel:
+      c.units > 0
+        ? `${c.units.toLocaleString("en-US")} ${c.units === 1 ? "item" : "items"}`
+        : "Live revenue",
     revenuePhp: c.revenuePhp,
     pctOfTop: Math.max(10, Math.round((c.revenuePhp / maxCatRev) * 100)),
     color: CHART_PALETTE[idx % CHART_PALETTE.length],

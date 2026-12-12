@@ -7,6 +7,7 @@ import { ModalShell } from "@/components/ui/ModalShell";
 import { PillButton } from "@/components/ui/PillButton";
 import { useToast } from "@/components/ui/ToastProvider";
 import { useWorkspaceRealtime } from "@/components/ui/useWorkspaceRealtime";
+import { getLiveFeedMeta } from "@/lib/routing";
 import type { ToyotaLiveResult } from "@/lib/toyota-metrics";
 import type { IconKey, Organization } from "@/lib/types";
 
@@ -43,17 +44,21 @@ export function OrganizationsClient({
   useWorkspaceRealtime(["organizations"]);
 
   function getLiveRowMeta(slug: string) {
-    const isToyota = slug === "toyota-dealership";
-    const isHardware = slug === "hardware-services";
-    const isFood = slug === "the-hungry-moon";
-    if (!isToyota && !isHardware && !isFood) return null;
-    const feed = isToyota ? initialToyotaLive : isHardware ? initialHardwareLive : initialFoodLive;
-    const connected = Boolean(feed?.connected);
+    const meta = getLiveFeedMeta(slug);
+    if (!meta) return null;
+    const feedBySlug: Record<string, ToyotaLiveResult> = {
+      "toyota-dealership": initialToyotaLive,
+      "hardware-services": initialHardwareLive,
+      "the-hungry-moon": initialFoodLive,
+    };
+    const feed = feedBySlug[slug];
+    if (!feed) return null;
+    const connected = Boolean(feed.connected);
     return {
       connected,
       statusLabel: connected ? "LIVE" : "OFFLINE",
       adminUrl: feed.adminUrl,
-      adminLabel: isToyota ? "Toyota Admin" : isHardware ? "Iron Stock Admin" : "Hungry Moon Admin",
+      adminLabel: meta.shortAdminLabel,
     };
   }
 

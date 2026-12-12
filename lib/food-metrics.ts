@@ -1,4 +1,10 @@
-import { fmtPhp, fmtRelativeAge, fmtShortDate, resolveYearMonth } from "./live-format.ts";
+import {
+  fmtPhp,
+  fmtRelativeAge,
+  fmtShortDate,
+  resolveManilaDay,
+  resolveYearMonth,
+} from "./live-format.ts";
 import type {
   ToyotaCategoryStat,
   ToyotaLiveSnapshot,
@@ -144,25 +150,6 @@ export interface FoodRawData {
   settings: HmJsonRow<HmSettingsData>[];
 }
 
-const MANILA_DATE_FMT = new Intl.DateTimeFormat("en-CA", {
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-  timeZone: "Asia/Manila",
-});
-
-function resolveManilaDay(iso: string | null | undefined): string | null {
-  if (!iso) return null;
-  const trimmed = iso.trim();
-  if (!/[T\s]\d{2}:\d{2}/.test(trimmed)) {
-    const bare = /^(\d{4}-\d{2}-\d{2})/.exec(trimmed);
-    if (bare) return bare[1];
-  }
-  const d = new Date(trimmed);
-  if (Number.isNaN(d.getTime())) return null;
-  return MANILA_DATE_FMT.format(d);
-}
-
 export function computeFoodSnapshot(
   raw: FoodRawData,
   foodOrgId = "food-live",
@@ -225,18 +212,18 @@ export function computeFoodSnapshot(
       if (val <= 0) continue;
       const currCat = categoryAgg.get(catName) ?? { category: catName, units: 0, revenue: 0 };
       currCat.revenue += val;
-      currCat.units += 1;
       categoryAgg.set(catName, currCat);
     }
   }
 
-  // Overlay any live hm_orders from days not yet persisted in hm_daily_stats
+  // Overlay any completed live hm_orders from days not yet persisted in hm_daily_stats
   const CLOSED_INVALID = new Set(["cancelled", "rejected", "refunded", "voided"]);
   const OPEN_STATUSES = new Set(["received", "accepted", "preparing", "ready", "on_hold", "served"]);
 
   let liveOrderRev = 0;
   let liveOrderCount = 0;
   let liveInvalidCount = 0;
+  let allInvalidOrdersCount = 0;
   let openPipelineAmount = 0;
   let openPipelineCount = 0;
   const productAgg = new Map<string, ToyotaTopProduct>();
@@ -253,12 +240,16 @@ export function computeFoodSnapshot(
     if (OPEN_STATUSES.has(st)) {
       openPipelineCount += 1;
       openPipelineAmount += total;
+      continue;
     }
 
     if (CLOSED_INVALID.has(st)) {
+      allInvalidOrdersCount += 1;
       if (!alreadyInDailyStats) liveInvalidCount += 1;
       continue;
     }
+
+    if (st !== "completed") continue;
 
     if (!alreadyInDailyStats) {
       liveOrderRev += total;
@@ -389,7 +380,7 @@ export function computeFoodSnapshot(
             id: "food-stage-cancelled",
             organization_id: foodOrgId,
             stage_name: "Cancelled / Refunded",
-            count: liveInvalidCount,
+            count: allInvalidOrdersCount,
             color: "#91a0b7",
             sort_order: 4,
           },
@@ -519,33 +510,59 @@ export function computeFoodSnapshot(
     (a, b) => b.revenue - a.revenue || b.units - a.units
   );
 
-  const resActivities: ActivityLog[] = reservations.slice(0, 3).map((row) => {
-    const r = row.data ?? {};
-    const ts = row.updated_at ?? new Date(nowMs).toISOString();
-    return {
-      id: `food-act-res-${row.id}`,
-      organization_id: foodOrgId,
-      message: `The Hungry Moon: Booking ${r.id ?? row.id} (${r.name ?? "Guest"}, ${r.guests ?? 2}p) · ${r.status ?? "Pending"}`,
-      indicator_color: "#f97316",
-      time_label: fmtRelativeAge(ts, nowMs),
-      created_at: ts,
-    };
-  });
+  const orderActivities: ActivityLog[] = [...orders]
+    .sort((a, b) =>
+      (b.data?.createdAt ?? b.updated_at ?? "").localeCompare(
+        a.data?.createdAt ?? a.updated_at ?? ""
+      )
+    )
+    .slice(0, 3)
+    .map((row) => {
+      const o = row.data ?? {};
+      const ts = o.createdAt ?? row.updated_at ?? new Date(nowMs).toISOString();
+      return {
+        id: `food-act-ord-${row.id}`,
+        organization_id: foodOrgId,
+        message: `The Hungry Moon: Order ${o.orderNumber ?? o.id ?? row.id} (${o.status ?? "received"}) · ${fmtPhp(Number(o.total ?? o.amount ?? 0) || 0)}`,
+        indicator_color: "#32d583",
+        time_label: fmtRelativeAge(ts, nowMs),
+        created_at: ts,
+      };
+    });
 
-  const wasteActivities: ActivityLog[] = wastage.slice(0, 2).map((row) => {
-    const w = row.data ?? {};
-    const ts = row.updated_at ?? new Date(nowMs).toISOString();
-    return {
-      id: `food-act-wst-${row.id}`,
-      organization_id: foodOrgId,
-      message: `The Hungry Moon: Wastage ${w.name ?? "Ingredient"} (${w.qty ?? 0} ${w.unit ?? ""}) · ${fmtPhp(Number(w.cost ?? 0) || 0)}`,
-      indicator_color: "#f5a524",
-      time_label: fmtRelativeAge(ts, nowMs),
-      created_at: ts,
-    };
-  });
+  const resActivities: ActivityLog[] = [...reservations]
+    .sort((a, b) => (b.updated_at ?? b.data?.date ?? "").localeCompare(a.updated_at ?? a.data?.date ?? ""))
+    .slice(0, 3)
+    .map((row) => {
+      const r = row.data ?? {};
+      const ts = row.updated_at ?? r.date ?? new Date(nowMs).toISOString();
+      return {
+        id: `food-act-res-${row.id}`,
+        organization_id: foodOrgId,
+        message: `The Hungry Moon: Booking ${r.id ?? row.id} (${r.name ?? "Guest"}, ${r.guests ?? 2}p) · ${r.status ?? "Pending"}`,
+        indicator_color: "#f97316",
+        time_label: fmtRelativeAge(ts, nowMs),
+        created_at: ts,
+      };
+    });
 
-  const activities = [...resActivities, ...wasteActivities]
+  const wasteActivities: ActivityLog[] = [...wastage]
+    .sort((a, b) => (b.updated_at ?? b.data?.date ?? "").localeCompare(a.updated_at ?? a.data?.date ?? ""))
+    .slice(0, 2)
+    .map((row) => {
+      const w = row.data ?? {};
+      const ts = row.updated_at ?? w.date ?? new Date(nowMs).toISOString();
+      return {
+        id: `food-act-wst-${row.id}`,
+        organization_id: foodOrgId,
+        message: `The Hungry Moon: Wastage ${w.name ?? "Ingredient"} (${w.qty ?? 0} ${w.unit ?? ""}) · ${fmtPhp(Number(w.cost ?? 0) || 0)}`,
+        indicator_color: "#f5a524",
+        time_label: fmtRelativeAge(ts, nowMs),
+        created_at: ts,
+      };
+    });
+
+  const activities = [...orderActivities, ...resActivities, ...wasteActivities]
     .sort((a, b) => b.created_at.localeCompare(a.created_at))
     .slice(0, 5);
 
