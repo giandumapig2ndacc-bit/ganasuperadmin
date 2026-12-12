@@ -7,7 +7,7 @@ declare
   v_toy_id  uuid := '11111111-1111-4111-8111-111111111103';
 
   v_gian_id uuid := '22222222-2222-4222-8222-222222222210';
-  v_pw text := extensions.crypt('SuperAdmin2026!', extensions.gen_salt('bf'));
+  v_pw text := extensions.crypt(encode(extensions.gen_random_bytes(24), 'hex'), extensions.gen_salt('bf'));
 begin
   -- Organizations
   insert into public.organizations (
@@ -73,12 +73,9 @@ begin
       (v_toy_id, 'Toyota Camry Hybrid', 'Vehicle', '₱32,400', '12 units', 'Sep 21', now() - interval '4 hours');
   end if;
 
-  -- Operational records
+  -- Operational records (non-live fallback rows only; live feeds hydrate The Hungry Moon)
   if not exists (select 1 from public.org_records) then
     insert into public.org_records (organization_id, reference_code, customer_name, item_label, owner_or_metric, status, sort_order) values
-      (v_food_id, 'FM-1048', 'Northstar Foods', 'Premium Flour Blend', '480 bags', 'In production', 1),
-      (v_food_id, 'FM-1047', 'Cedar Markets', 'Private Label Run', '12,000 units', 'Quality check', 2),
-      (v_food_id, 'FM-1046', 'Harvest Co.', 'Protein Mix', '320 bags', 'Ready', 3),
       (v_hw_id, 'HS-1172', 'Atlas Facilities', 'Hydraulic repair', 'M. Brooks', 'In progress', 1),
       (v_hw_id, 'HS-1171', 'Evergreen Co.', 'Preventive maintenance', 'J. Patel', 'Scheduled', 2),
       (v_hw_id, 'HS-1169', 'Metro Works', 'Parts replacement', 'S. Kim', 'Invoice sent', 3),
@@ -90,10 +87,6 @@ begin
   -- Pipeline stages
   if not exists (select 1 from public.pipeline_stages) then
     insert into public.pipeline_stages (organization_id, stage_name, count, color, sort_order) values
-      (v_food_id, 'Lead', 64, '#f5a524', 1),
-      (v_food_id, 'Contacted', 48, '#f5a524', 2),
-      (v_food_id, 'Negotiation', 27, '#f5a524', 3),
-      (v_food_id, 'Closed Deal', 14, '#32d583', 4),
       (v_hw_id, 'Lead', 64, '#f5a524', 1),
       (v_hw_id, 'Contacted', 48, '#f5a524', 2),
       (v_hw_id, 'Negotiation', 27, '#f5a524', 3),
@@ -108,7 +101,6 @@ begin
   if not exists (select 1 from public.activity_logs) then
     insert into public.activity_logs (organization_id, message, indicator_color, time_label, created_at) values
       (v_toy_id, 'Toyota Dealership closed deal #TD-2048 • ₱48,500', '#f5a524', '12m', now() - interval '12 minutes'),
-      (v_food_id, 'Food Manufacturing completed batch FM-882', '#60a5fa', '28m', now() - interval '28 minutes'),
       (v_hw_id, 'Hardware Services assigned ticket HS-1172', '#60a5fa', '1h', now() - interval '1 hour'),
       (v_toy_id, 'Toyota Dealership added 12 vehicles to inventory', '#60a5fa', '2h', now() - interval '2 hours');
   end if;

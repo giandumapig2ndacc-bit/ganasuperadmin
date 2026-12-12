@@ -3,7 +3,7 @@
 do $$
 declare
   v_gian_id uuid := '22222222-2222-4222-8222-222222222210';
-  v_pw text := extensions.crypt('SuperAdmin2026!', extensions.gen_salt('bf'));
+  v_pw text := extensions.crypt(encode(extensions.gen_random_bytes(24), 'hex'), extensions.gen_salt('bf'));
 begin
   delete from public.profiles
   where email in ('alex@systemdesign.io', 'maya@foodmfg.com', 'daniel@hardwaresvc.com', 'priya@toyotadealer.com');
