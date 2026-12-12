@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
 import { authorizeSuperAdminLiveAccess } from "@/lib/external-supabase";
+import { saveDbSnapshot } from "@/lib/snapshot-cache";
+import { createClient } from "@/lib/supabase/server";
 import type { ToyotaLiveResult, ToyotaRealtimeEvent } from "@/lib/toyota-metrics";
 
 const encoder = new TextEncoder();
@@ -20,6 +21,9 @@ export async function handleLiveJsonResponse(
   }
 
   const result = await fetchSnapshot(auth.orgId);
+  if (result.connected && result.snapshot) {
+    void saveDbSnapshot(supabase, orgSlug, result);
+  }
   return NextResponse.json(result, {
     headers: { "Cache-Control": "no-store" },
   });
@@ -80,12 +84,18 @@ export async function handleLiveSseResponse(
         if (ev.type === "status") {
           sendChunk(formatSse("status", { status: ev.status }));
         } else {
+          if (ev.payload.connected && ev.payload.snapshot) {
+            void saveDbSnapshot(supabase, orgSlug, ev.payload);
+          }
           sendChunk(formatSse("snapshot", ev.payload));
         }
       });
 
-      // Push an initial snapshot (reusing recent SSR cache within 3s to prevent double fetches).
+      // Push initial live snapshot (reusing recent 15s cache or deduped in-flight fetch) and persist to DB cache.
       void getRecentSnapshot(auth.orgId).then((initial) => {
+        if (initial.connected && initial.snapshot) {
+          void saveDbSnapshot(supabase, orgSlug, initial);
+        }
         sendChunk(formatSse("snapshot", initial));
       });
 

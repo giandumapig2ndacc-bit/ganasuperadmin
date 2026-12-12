@@ -88,9 +88,11 @@ async function queryToyotaTables(client: SupabaseClient) {
   ]);
 }
 
+export const getAnyCachedToyotaSnapshot = connector.getAnyCachedSnapshot;
+
 export async function getRecentOrFreshToyotaSnapshot(
   toyotaOrgId?: string,
-  maxAgeMs = 3_000
+  maxAgeMs = 15_000
 ): Promise<ToyotaLiveResult> {
   return connector.getCachedSnapshot(maxAgeMs) ?? fetchToyotaSnapshot(toyotaOrgId);
 }

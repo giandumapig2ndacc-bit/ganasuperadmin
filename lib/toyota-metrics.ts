@@ -203,10 +203,29 @@ export function createToyotaBroadcastHub(deps: {
 
 export interface ToyotaLiveResult {
   connected: boolean;
+  stale?: boolean;
   fetchedAt: string;
   adminUrl: string;
   error?: string;
   snapshot: ToyotaLiveSnapshot | null;
+}
+
+export function mergeLiveUpdate(
+  prev: ToyotaLiveResult | null,
+  next: ToyotaLiveResult
+): ToyotaLiveResult {
+  if (next.connected && next.snapshot) {
+    return { ...next, stale: Boolean(next.stale) };
+  }
+  if (prev?.snapshot) {
+    return {
+      ...prev,
+      connected: true,
+      stale: true,
+      error: next.error ?? prev.error,
+    };
+  }
+  return next;
 }
 
 export function computeToyotaSnapshot(

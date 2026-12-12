@@ -36,6 +36,14 @@ export async function authorizeSuperAdminLiveAccess(
   return { ok: true, orgId: org?.id };
 }
 
+const EXTERNAL_FETCH_TIMEOUT_MS = 5_000;
+
+function fetchWithTimeout(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  const timeout = AbortSignal.timeout(EXTERNAL_FETCH_TIMEOUT_MS);
+  const signal = init?.signal ? AbortSignal.any([init.signal, timeout]) : timeout;
+  return fetch(input, { ...init, signal });
+}
+
 export function createExternalSupabaseConnector(cfg: ExternalConnectorConfig) {
   // shortcut: in-memory token cache per Node instance; set *_SUPABASE_SERVICE_ROLE_KEY to skip cold-start sign-ins on serverless
   let cachedToken: { accessToken: string; expiresAtMs: number } | null = null;
@@ -43,6 +51,7 @@ export function createExternalSupabaseConnector(cfg: ExternalConnectorConfig) {
     { accessToken: string; expiresAtMs: number } | { error: string }
   > | null = null;
   let latestSnapshotCache: { result: ToyotaLiveResult; atMs: number } | null = null;
+  let inFlightRun: Promise<ToyotaLiveResult> | null = null;
 
   const getAdminUrl = () => process.env[cfg.adminUrlEnvKey]?.trim() || cfg.defaultAdminUrl;
 
@@ -61,6 +70,7 @@ export function createExternalSupabaseConnector(cfg: ExternalConnectorConfig) {
         try {
           const authClient = createClient(url, publishableKey, {
             auth: { persistSession: false, autoRefreshToken: false },
+            global: { fetch: fetchWithTimeout },
           });
           const { data, error } = await authClient.auth.signInWithPassword({ email, password });
           if (error || !data.session?.access_token) {
@@ -118,6 +128,7 @@ export function createExternalSupabaseConnector(cfg: ExternalConnectorConfig) {
       return {
         client: createClient(rtCfg.url, rtCfg.apiKey, {
           auth: { persistSession: false, autoRefreshToken: false },
+          global: { fetch: fetchWithTimeout },
         }),
       };
     }
@@ -126,6 +137,7 @@ export function createExternalSupabaseConnector(cfg: ExternalConnectorConfig) {
       client: createClient(rtCfg.url, rtCfg.apiKey, {
         auth: { persistSession: false, autoRefreshToken: false },
         global: {
+          fetch: fetchWithTimeout,
           headers: {
             Authorization: `Bearer ${rtCfg.accessToken}`,
           },
@@ -167,78 +179,93 @@ export function createExternalSupabaseConnector(cfg: ExternalConnectorConfig) {
     cachedToken = null;
   }
 
-  function getCachedSnapshot(maxAgeMs = 3_000): ToyotaLiveResult | null {
+  function getCachedSnapshot(maxAgeMs = 15_000): ToyotaLiveResult | null {
     if (
       latestSnapshotCache &&
       latestSnapshotCache.result.connected &&
       Date.now() - latestSnapshotCache.atMs < maxAgeMs
     ) {
-      return latestSnapshotCache.result;
+      return { ...latestSnapshotCache.result, stale: false };
     }
     return null;
   }
 
+  function getAnyCachedSnapshot(maxFreshMs = 15_000): ToyotaLiveResult | null {
+    if (!latestSnapshotCache || !latestSnapshotCache.result.connected) return null;
+    const isStale = Date.now() - latestSnapshotCache.atMs >= maxFreshMs;
+    return { ...latestSnapshotCache.result, stale: isStale };
+  }
+
   function setCachedSnapshot(result: ToyotaLiveResult) {
     if (result.connected) {
-      latestSnapshotCache = { result, atMs: Date.now() };
+      latestSnapshotCache = { result: { ...result, stale: false }, atMs: Date.now() };
     }
   }
 
-  async function runSnapshot<T extends Array<{ error: { code?: string; message: string } | null }>>(
+  function runSnapshot<T extends Array<{ error: { code?: string; message: string } | null }>>(
     queryTables: (client: SupabaseClient) => Promise<T>,
     buildSnapshot: (results: T) => NonNullable<ToyotaLiveResult["snapshot"]>
   ): Promise<ToyotaLiveResult> {
-    const adminUrl = getAdminUrl();
-    const fetchedAt = new Date().toISOString();
+    if (inFlightRun) return inFlightRun;
 
-    const { client, error } = await getClient();
-    if (!client) {
-      return { connected: false, fetchedAt, adminUrl, error, snapshot: null };
-    }
+    inFlightRun = (async () => {
+      const adminUrl = getAdminUrl();
+      const fetchedAt = new Date().toISOString();
 
-    try {
-      let results = await queryTables(client);
-
-      const firstErr = results.find((r) => r.error)?.error;
-      const isAuthErr =
-        firstErr &&
-        (firstErr.code === "PGRST301" || /jwt|expired|unauthorized/i.test(firstErr.message));
-      if (isAuthErr && hasCachedToken()) {
-        clearToken();
-        const retry = await getClient();
-        if (retry.client) {
-          results = await queryTables(retry.client);
-        }
+      const { client, error } = await getClient();
+      if (!client) {
+        return { connected: false, fetchedAt, adminUrl, error, snapshot: null };
       }
 
-      const queryErr = results.find((r) => r.error)?.error;
-      if (queryErr) {
+      try {
+        let results = await queryTables(client);
+
+        const firstErr = results.find((r) => r.error)?.error;
+        const isAuthErr =
+          firstErr &&
+          (firstErr.code === "PGRST301" || /jwt|expired|unauthorized/i.test(firstErr.message));
+        if (isAuthErr && hasCachedToken()) {
+          clearToken();
+          const retry = await getClient();
+          if (retry.client) {
+            results = await queryTables(retry.client);
+          }
+        }
+
+        const queryErr = results.find((r) => r.error)?.error;
+        if (queryErr) {
+          return {
+            connected: false,
+            fetchedAt,
+            adminUrl,
+            error: queryErr.message,
+            snapshot: null,
+          };
+        }
+
+        const okResult: ToyotaLiveResult = {
+          connected: true,
+          stale: false,
+          fetchedAt,
+          adminUrl,
+          snapshot: buildSnapshot(results),
+        };
+        setCachedSnapshot(okResult);
+        return okResult;
+      } catch (err) {
         return {
           connected: false,
           fetchedAt,
           adminUrl,
-          error: queryErr.message,
+          error: err instanceof Error ? err.message : `Failed to connect to ${cfg.label} Supabase.`,
           snapshot: null,
         };
       }
+    })().finally(() => {
+      inFlightRun = null;
+    });
 
-      const okResult: ToyotaLiveResult = {
-        connected: true,
-        fetchedAt,
-        adminUrl,
-        snapshot: buildSnapshot(results),
-      };
-      setCachedSnapshot(okResult);
-      return okResult;
-    } catch (err) {
-      return {
-        connected: false,
-        fetchedAt,
-        adminUrl,
-        error: err instanceof Error ? err.message : `Failed to connect to ${cfg.label} Supabase.`,
-        snapshot: null,
-      };
-    }
+    return inFlightRun;
   }
 
   return {
@@ -249,6 +276,7 @@ export function createExternalSupabaseConnector(cfg: ExternalConnectorConfig) {
     hasCachedToken,
     clearToken,
     getCachedSnapshot,
+    getAnyCachedSnapshot,
     setCachedSnapshot,
     runSnapshot,
   };

@@ -2,10 +2,11 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { ProductsCatalogClient } from "@/components/ProductsCatalogClient";
 import { WorkspaceSkeleton } from "@/components/WorkspaceSkeleton";
-import { getRecentOrFreshFoodSnapshot } from "@/lib/food";
-import { getRecentOrFreshHardwareSnapshot } from "@/lib/hardware";
+import { fetchFoodSnapshot, getAnyCachedFoodSnapshot } from "@/lib/food";
+import { fetchHardwareSnapshot, getAnyCachedHardwareSnapshot } from "@/lib/hardware";
+import { loadDbSnapshots, resolveFastSnapshot, saveDbSnapshot } from "@/lib/snapshot-cache";
 import { requireWorkspaceContext } from "@/lib/supabase/server";
-import { getRecentOrFreshToyotaSnapshot } from "@/lib/toyota";
+import { fetchToyotaSnapshot, getAnyCachedToyotaSnapshot } from "@/lib/toyota";
 import type { Product } from "@/lib/types";
 
 async function ProductsContent() {
@@ -21,15 +22,40 @@ async function ProductsContent() {
   const foodOrgId = organizations.find((o) => o.slug === "the-hungry-moon")?.id;
 
   // shortcut: capped at 200 rows for client filtering; move search/filter to SQL query params when a catalog exceeds 200 items
-  const [{ data: productsData }, toyotaLive, hardwareLive, foodLive] = await Promise.all([
+  const [{ data: productsData }, dbCache] = await Promise.all([
     supabase
       .from("products")
       .select("*, organizations(name, slug)")
       .order("created_at", { ascending: true })
       .limit(200),
-    getRecentOrFreshToyotaSnapshot(toyotaOrgId, 30_000),
-    getRecentOrFreshHardwareSnapshot(hardwareOrgId, 30_000),
-    getRecentOrFreshFoodSnapshot(foodOrgId, 30_000),
+    loadDbSnapshots(supabase),
+  ]);
+
+  const [toyotaLive, hardwareLive, foodLive] = await Promise.all([
+    resolveFastSnapshot({
+      slug: "toyota-dealership",
+      orgId: toyotaOrgId,
+      dbCache,
+      getMemoryCached: getAnyCachedToyotaSnapshot,
+      fetchFresh: fetchToyotaSnapshot,
+      onFresh: (res) => void saveDbSnapshot(supabase, "toyota-dealership", res),
+    }),
+    resolveFastSnapshot({
+      slug: "hardware-services",
+      orgId: hardwareOrgId,
+      dbCache,
+      getMemoryCached: getAnyCachedHardwareSnapshot,
+      fetchFresh: fetchHardwareSnapshot,
+      onFresh: (res) => void saveDbSnapshot(supabase, "hardware-services", res),
+    }),
+    resolveFastSnapshot({
+      slug: "the-hungry-moon",
+      orgId: foodOrgId,
+      dbCache,
+      getMemoryCached: getAnyCachedFoodSnapshot,
+      fetchFresh: fetchFoodSnapshot,
+      onFresh: (res) => void saveDbSnapshot(supabase, "the-hungry-moon", res),
+    }),
   ]);
 
   return (

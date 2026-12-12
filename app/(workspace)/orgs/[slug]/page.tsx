@@ -2,10 +2,11 @@ import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
 import { OrgWorkspaceClient } from "@/components/OrgWorkspaceClient";
 import { WorkspaceSkeleton } from "@/components/WorkspaceSkeleton";
-import { fetchFoodSnapshot } from "@/lib/food";
-import { fetchHardwareSnapshot } from "@/lib/hardware";
+import { fetchFoodSnapshot, getAnyCachedFoodSnapshot } from "@/lib/food";
+import { fetchHardwareSnapshot, getAnyCachedHardwareSnapshot } from "@/lib/hardware";
+import { loadDbSnapshots, resolveFastSnapshot, saveDbSnapshot } from "@/lib/snapshot-cache";
 import { requireWorkspaceContext } from "@/lib/supabase/server";
-import { fetchToyotaSnapshot } from "@/lib/toyota";
+import { fetchToyotaSnapshot, getAnyCachedToyotaSnapshot } from "@/lib/toyota";
 import type { OrgRecord, PipelineStage } from "@/lib/types";
 
 async function OrgWorkspaceContent({ params }: { params: Promise<{ slug: string }> }) {
@@ -32,7 +33,7 @@ async function OrgWorkspaceContent({ params }: { params: Promise<{ slug: string 
   const isLiveFeed = isToyota || isHardware || isFood;
 
   // shortcut: capped at 200 operational records; add pagination when an org exceeds 200 active records
-  const [{ data: recordsData }, { data: stagesData }, initialLiveFeed] = await Promise.all([
+  const [{ data: recordsData }, { data: stagesData }, dbCache] = await Promise.all([
     isLiveFeed
       ? Promise.resolve({ data: [] as OrgRecord[] })
       : supabase
@@ -49,14 +50,37 @@ async function OrgWorkspaceContent({ params }: { params: Promise<{ slug: string 
           .select("*")
           .eq("organization_id", organization.id)
           .order("sort_order", { ascending: true }),
-    isToyota
-      ? fetchToyotaSnapshot(organization.id)
-      : isHardware
-      ? fetchHardwareSnapshot(organization.id)
-      : isFood
-      ? fetchFoodSnapshot(organization.id)
-      : Promise.resolve(null),
+    isLiveFeed ? loadDbSnapshots(supabase) : Promise.resolve(new Map()),
   ]);
+
+  const initialLiveFeed = isToyota
+    ? await resolveFastSnapshot({
+        slug: "toyota-dealership",
+        orgId: organization.id,
+        dbCache,
+        getMemoryCached: getAnyCachedToyotaSnapshot,
+        fetchFresh: fetchToyotaSnapshot,
+        onFresh: (res) => void saveDbSnapshot(supabase, "toyota-dealership", res),
+      })
+    : isHardware
+    ? await resolveFastSnapshot({
+        slug: "hardware-services",
+        orgId: organization.id,
+        dbCache,
+        getMemoryCached: getAnyCachedHardwareSnapshot,
+        fetchFresh: fetchHardwareSnapshot,
+        onFresh: (res) => void saveDbSnapshot(supabase, "hardware-services", res),
+      })
+    : isFood
+    ? await resolveFastSnapshot({
+        slug: "the-hungry-moon",
+        orgId: organization.id,
+        dbCache,
+        getMemoryCached: getAnyCachedFoodSnapshot,
+        fetchFresh: fetchFoodSnapshot,
+        onFresh: (res) => void saveDbSnapshot(supabase, "the-hungry-moon", res),
+      })
+    : null;
 
   return (
     <OrgWorkspaceClient

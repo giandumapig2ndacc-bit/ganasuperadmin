@@ -105,9 +105,11 @@ async function queryHardwareTables(client: SupabaseClient) {
   ]);
 }
 
+export const getAnyCachedHardwareSnapshot = connector.getAnyCachedSnapshot;
+
 export async function getRecentOrFreshHardwareSnapshot(
   hardwareOrgId?: string,
-  maxAgeMs = 3_000
+  maxAgeMs = 15_000
 ): Promise<ToyotaLiveResult> {
   return connector.getCachedSnapshot(maxAgeMs) ?? fetchHardwareSnapshot(hardwareOrgId);
 }

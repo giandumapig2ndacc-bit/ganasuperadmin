@@ -2,10 +2,11 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { DashboardLiveClient } from "@/components/DashboardLiveClient";
 import { WorkspaceSkeleton } from "@/components/WorkspaceSkeleton";
-import { fetchFoodSnapshot } from "@/lib/food";
-import { fetchHardwareSnapshot } from "@/lib/hardware";
+import { fetchFoodSnapshot, getAnyCachedFoodSnapshot } from "@/lib/food";
+import { fetchHardwareSnapshot, getAnyCachedHardwareSnapshot } from "@/lib/hardware";
+import { loadDbSnapshots, resolveFastSnapshot, saveDbSnapshot } from "@/lib/snapshot-cache";
 import { requireWorkspaceContext } from "@/lib/supabase/server";
-import { fetchToyotaSnapshot } from "@/lib/toyota";
+import { fetchToyotaSnapshot, getAnyCachedToyotaSnapshot } from "@/lib/toyota";
 import type { ActivityLog, Product } from "@/lib/types";
 
 async function DashboardContent() {
@@ -20,13 +21,7 @@ async function DashboardContent() {
   const hardwareOrgId = organizations.find((o) => o.slug === "hardware-services")?.id;
   const foodOrgId = organizations.find((o) => o.slug === "the-hungry-moon")?.id;
 
-  const [
-    { data: logsData },
-    { data: productsData },
-    initialToyotaLive,
-    initialHardwareLive,
-    initialFoodLive,
-  ] = await Promise.all([
+  const [{ data: logsData }, { data: productsData }, dbCache] = await Promise.all([
     supabase
       .from("activity_logs")
       .select("*")
@@ -37,9 +32,34 @@ async function DashboardContent() {
       .select("id, organization_id, name, category, unit_price_label, availability, updated_label, created_at")
       .order("created_at", { ascending: true })
       .limit(200),
-    fetchToyotaSnapshot(toyotaOrgId),
-    fetchHardwareSnapshot(hardwareOrgId),
-    fetchFoodSnapshot(foodOrgId),
+    loadDbSnapshots(supabase),
+  ]);
+
+  const [initialToyotaLive, initialHardwareLive, initialFoodLive] = await Promise.all([
+    resolveFastSnapshot({
+      slug: "toyota-dealership",
+      orgId: toyotaOrgId,
+      dbCache,
+      getMemoryCached: getAnyCachedToyotaSnapshot,
+      fetchFresh: fetchToyotaSnapshot,
+      onFresh: (res) => void saveDbSnapshot(supabase, "toyota-dealership", res),
+    }),
+    resolveFastSnapshot({
+      slug: "hardware-services",
+      orgId: hardwareOrgId,
+      dbCache,
+      getMemoryCached: getAnyCachedHardwareSnapshot,
+      fetchFresh: fetchHardwareSnapshot,
+      onFresh: (res) => void saveDbSnapshot(supabase, "hardware-services", res),
+    }),
+    resolveFastSnapshot({
+      slug: "the-hungry-moon",
+      orgId: foodOrgId,
+      dbCache,
+      getMemoryCached: getAnyCachedFoodSnapshot,
+      fetchFresh: fetchFoodSnapshot,
+      onFresh: (res) => void saveDbSnapshot(supabase, "the-hungry-moon", res),
+    }),
   ]);
 
   const adminFirstName = profile.full_name.trim().split(/\s+/)[0] || "Admin";

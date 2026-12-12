@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { ToyotaLiveResult } from "@/lib/toyota-metrics";
+import { mergeLiveUpdate, type ToyotaLiveResult } from "@/lib/toyota-metrics";
 
 export type ToyotaStreamStatus = "connecting" | "live" | "reconnecting" | "offline";
 
@@ -35,7 +35,7 @@ export function useLiveFeed(
       if (reqId !== seqRef.current) return;
       if (res.ok) {
         const data = (await res.json()) as ToyotaLiveResult;
-        setLive(data);
+        setLive((prev) => mergeLiveUpdate(prev, data));
         if (!data.connected) setStreamStatus("offline");
       } else {
         setStreamStatus("offline");
@@ -43,7 +43,8 @@ export function useLiveFeed(
           prev
             ? {
                 ...prev,
-                connected: false,
+                stale: Boolean(prev.snapshot),
+                connected: Boolean(prev.snapshot),
                 error:
                   res.status === 401
                     ? "Session expired. Please sign in again."
@@ -78,7 +79,7 @@ export function useLiveFeed(
     es.addEventListener("snapshot", (event) => {
       try {
         const data = JSON.parse((event as MessageEvent).data) as ToyotaLiveResult;
-        setLive(data);
+        setLive((prev) => mergeLiveUpdate(prev, data));
         if (!data.connected) setStreamStatus("offline");
       } catch {
         // Ignore malformed snapshot frame.
@@ -147,7 +148,12 @@ export function LiveSyncBadge({
   });
 
   const prefix = feedName ? `${feedName} · ` : "";
-  const label = !live.connected || streamStatus === "offline"
+  const isStaleCache = Boolean(live.stale && live.snapshot);
+  const label = !live.connected && !isStaleCache
+    ? `${feedName ?? "Toyota"} sync offline`
+    : isStaleCache
+    ? `${prefix}Cached · ${timeLabel}`
+    : streamStatus === "offline"
     ? `${feedName ?? "Toyota"} sync offline`
     : streamStatus === "reconnecting"
     ? `${prefix}Reconnecting...`
@@ -155,7 +161,7 @@ export function LiveSyncBadge({
     ? `${prefix}Connecting · ${timeLabel}`
     : `${prefix}Realtime · ${timeLabel}`;
 
-  const isHealthy = live.connected && streamStatus === "live";
+  const isHealthy = live.connected && !isStaleCache && streamStatus === "live";
 
   return (
     <div className="flex flex-wrap items-center gap-2">

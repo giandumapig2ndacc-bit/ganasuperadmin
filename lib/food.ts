@@ -37,18 +37,47 @@ export function pingFoodConnection() {
   return connector.pingTable("hm_daily_stats");
 }
 
-async function queryFoodTables(client: SupabaseClient) {
-  return Promise.all([
-    fetchPagedRows<HmJsonRow<HmDailyStatData>>(
+export const getAnyCachedFoodSnapshot = connector.getAnyCachedSnapshot;
+
+async function fetchDailyStatsParallel(
+  client: SupabaseClient
+): Promise<{ data: HmJsonRow<HmDailyStatData>[] | null; error: { message: string; code?: string } | null }> {
+  // Fetch the first two 1,000-row pages in parallel (1,096 days span 2 pages) to halve roundtrips.
+  const [p0, p1] = await Promise.all([
+    client.from("hm_daily_stats").select("id, data").order("id", { ascending: true }).range(0, PAGE_SIZE - 1),
+    client
+      .from("hm_daily_stats")
+      .select("id, data")
+      .order("id", { ascending: true })
+      .range(PAGE_SIZE, PAGE_SIZE * 2 - 1),
+  ]);
+  if (p0.error) return { data: null, error: p0.error };
+  if (p1.error) return { data: null, error: p1.error };
+
+  const rows = [
+    ...((p0.data ?? []) as HmJsonRow<HmDailyStatData>[]),
+    ...((p1.data ?? []) as HmJsonRow<HmDailyStatData>[]),
+  ];
+  if ((p1.data?.length ?? 0) === PAGE_SIZE) {
+    const rest = await fetchPagedRows<HmJsonRow<HmDailyStatData>>(
       (from, to) =>
         client
           .from("hm_daily_stats")
-          .select("id, data, updated_at")
+          .select("id, data")
           .order("id", { ascending: true })
-          .range(from, to),
+          .range(PAGE_SIZE * 2 + from, PAGE_SIZE * 2 + to),
       PAGE_SIZE,
-      MAX_PAGES
-    ),
+      MAX_PAGES - 2
+    );
+    if (rest.error) return { data: null, error: rest.error };
+    rows.push(...(rest.data ?? []));
+  }
+  return { data: rows, error: null };
+}
+
+async function queryFoodTables(client: SupabaseClient) {
+  return Promise.all([
+    fetchDailyStatsParallel(client),
     fetchPagedRows<HmJsonRow<HmOrderData>>(
       (from, to) =>
         client
@@ -93,7 +122,7 @@ async function queryFoodTables(client: SupabaseClient) {
 
 export async function getRecentOrFreshFoodSnapshot(
   foodOrgId?: string,
-  maxAgeMs = 3_000
+  maxAgeMs = 15_000
 ): Promise<ToyotaLiveResult> {
   return connector.getCachedSnapshot(maxAgeMs) ?? fetchFoodSnapshot(foodOrgId);
 }
