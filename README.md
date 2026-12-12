@@ -51,7 +51,7 @@ Access is restricted to accounts with `app_metadata.role = "super_admin"` in Sup
 
 ## Process 8.0: Sales Cube Analytics (`/olap`)
 
-Multi-subsidiary OLAP star schema (`sa_etl_*`) and Postgres analytical RPC (`public.olap_query`) stored in the Super Admin Supabase database (`supabase/migrations/0010_olap_sales_cube.sql`):
+Multi-subsidiary OLAP star schema (`sa_etl_*`) and Postgres analytical RPC (`public.olap_query`) stored in the Super Admin Supabase database (`supabase/migrations/20261212101500_olap_sales_cube.sql`):
 
 - **Refresh the cube:** Open `/olap` and click **Refresh Cube** (calls `POST /api/olap/refresh`). It extracts live sales from Toyota, Iron Stock, and The Hungry Moon in parallel (bounded by a 5s `AbortError` timeout), replaces each subsidiary's staged rows atomically via `replace_staging_org_sales()`, and runs `refresh_sales_cube()` to rebuild dimensions and `sa_etl_fact_sales`. If an external database is offline, previously staged rows are retained automatically (or seeded from `subsidiary_snapshots`).
 - **Add a new dimension or measure:**
