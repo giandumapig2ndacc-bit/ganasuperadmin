@@ -5,7 +5,12 @@ import type { ToyotaLiveResult } from "@/lib/toyota-metrics";
 
 export type ToyotaStreamStatus = "connecting" | "live" | "reconnecting" | "offline";
 
-export function useToyotaLive(initial: ToyotaLiveResult | null, enabled = true) {
+export function useLiveFeed(
+  streamUrl: string,
+  refreshUrl: string,
+  initial: ToyotaLiveResult | null,
+  enabled = true
+) {
   const [live, setLive] = useState<ToyotaLiveResult | null>(initial);
   const [streamStatus, setStreamStatus] = useState<ToyotaStreamStatus>(
     initial?.connected ? "connecting" : "offline"
@@ -23,7 +28,7 @@ export function useToyotaLive(initial: ToyotaLiveResult | null, enabled = true) 
 
     setRefreshing(true);
     try {
-      const res = await fetch("/api/live/toyota", {
+      const res = await fetch(refreshUrl, {
         cache: "no-store",
         signal: controller.signal,
       });
@@ -54,12 +59,12 @@ export function useToyotaLive(initial: ToyotaLiveResult | null, enabled = true) 
         setRefreshing(false);
       }
     }
-  }, [enabled]);
+  }, [enabled, refreshUrl]);
 
   useEffect(() => {
     if (!enabled) return;
 
-    const es = new EventSource("/api/live/toyota/stream");
+    const es = new EventSource(streamUrl);
 
     es.addEventListener("status", (event) => {
       try {
@@ -94,9 +99,17 @@ export function useToyotaLive(initial: ToyotaLiveResult | null, enabled = true) 
       es.close();
       abortRef.current?.abort();
     };
-  }, [enabled, refresh]);
+  }, [enabled, refresh, streamUrl]);
 
   return { live, streamStatus, refreshing, refresh };
+}
+
+export function useToyotaLive(initial: ToyotaLiveResult | null, enabled = true) {
+  return useLiveFeed("/api/live/toyota/stream", "/api/live/toyota", initial, enabled);
+}
+
+export function useHardwareLive(initial: ToyotaLiveResult | null, enabled = true) {
+  return useLiveFeed("/api/live/hardware/stream", "/api/live/hardware", initial, enabled);
 }
 
 interface LiveSyncBadgeProps {
@@ -105,6 +118,9 @@ interface LiveSyncBadgeProps {
   refreshing: boolean;
   onRefresh: () => void;
   showAdminLink?: boolean;
+  showRefresh?: boolean;
+  feedName?: string;
+  adminLabel?: string;
 }
 
 export function LiveSyncBadge({
@@ -113,6 +129,9 @@ export function LiveSyncBadge({
   refreshing,
   onRefresh,
   showAdminLink = true,
+  showRefresh = true,
+  feedName,
+  adminLabel = "Open Toyota Admin",
 }: LiveSyncBadgeProps) {
   if (!live) return null;
 
@@ -123,18 +142,19 @@ export function LiveSyncBadge({
     timeZone: "Asia/Manila",
   });
 
+  const prefix = feedName ? `${feedName} · ` : "";
   const label = !live.connected || streamStatus === "offline"
-    ? "Toyota sync offline"
+    ? `${feedName ?? "Toyota"} sync offline`
     : streamStatus === "reconnecting"
-    ? "Reconnecting realtime..."
+    ? `${prefix}Reconnecting...`
     : streamStatus === "connecting"
-    ? `Connecting realtime · ${timeLabel}`
-    : `Realtime · Synced ${timeLabel}`;
+    ? `${prefix}Connecting · ${timeLabel}`
+    : `${prefix}Realtime · ${timeLabel}`;
 
   const isHealthy = live.connected && streamStatus === "live";
 
   return (
-    <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+    <div className="flex flex-wrap items-center gap-2">
       <span
         title={live.error ?? "Subscribed to live Supabase Realtime stream (zero polling)"}
         className={`inline-flex min-h-[34px] items-center gap-2 whitespace-nowrap rounded-full px-3 py-1.5 text-[11px] font-medium ring-1 ${
@@ -151,14 +171,16 @@ export function LiveSyncBadge({
         <span className="font-mono text-[10.5px]">{label}</span>
       </span>
 
-      <button
-        type="button"
-        onClick={onRefresh}
-        disabled={refreshing}
-        className="min-h-[34px] cursor-pointer whitespace-nowrap rounded-full bg-white/[0.05] px-3.5 py-1.5 text-[11px] font-semibold text-[#f4f7fb] ring-1 ring-white/[0.1] transition-all duration-300 hover:bg-white/[0.09] hover:ring-[#f5a524]/40 disabled:opacity-60"
-      >
-        {refreshing ? "Syncing..." : "Refresh"}
-      </button>
+      {showRefresh && (
+        <button
+          type="button"
+          onClick={onRefresh}
+          disabled={refreshing}
+          className="min-h-[34px] cursor-pointer whitespace-nowrap rounded-full bg-white/[0.05] px-3.5 py-1.5 text-[11px] font-semibold text-[#f4f7fb] ring-1 ring-white/[0.1] transition-all duration-300 hover:bg-white/[0.09] hover:ring-[#f5a524]/40 disabled:opacity-60"
+        >
+          {refreshing ? "Syncing..." : "Refresh"}
+        </button>
+      )}
 
       {showAdminLink && (
         <a
@@ -167,7 +189,7 @@ export function LiveSyncBadge({
           rel="noopener noreferrer"
           className="inline-flex min-h-[34px] items-center gap-1.5 whitespace-nowrap rounded-full bg-[#2e200f] px-3.5 py-1.5 text-[11px] font-semibold text-[#f5a524] ring-1 ring-[#f5a524]/30 transition-all duration-300 hover:bg-[#3b2913]"
         >
-          <span>Open Toyota Admin</span>
+          <span>{adminLabel}</span>
           <span aria-hidden="true">↗</span>
         </a>
       )}

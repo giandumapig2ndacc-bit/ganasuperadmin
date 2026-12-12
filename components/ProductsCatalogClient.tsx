@@ -4,7 +4,7 @@ import { useMemo, useState, useTransition } from "react";
 import { updateProductAvailabilityAction } from "@/app/actions";
 import { DoubleBezel } from "@/components/ui/DoubleBezel";
 import { InlineEditPill } from "@/components/ui/InlineEditPill";
-import { useToyotaLive } from "@/components/ui/LiveSyncBadge";
+import { useHardwareLive, useToyotaLive } from "@/components/ui/LiveSyncBadge";
 import { useToast } from "@/components/ui/ToastProvider";
 import { useWorkspaceRealtime } from "@/components/ui/useWorkspaceRealtime";
 import type { ToyotaLiveResult } from "@/lib/toyota-metrics";
@@ -14,28 +14,36 @@ interface ProductsCatalogClientProps {
   products: Product[];
   organizations: Organization[];
   initialToyotaLive: ToyotaLiveResult;
+  initialHardwareLive: ToyotaLiveResult;
 }
 
 export function ProductsCatalogClient({
   products,
   organizations,
   initialToyotaLive,
+  initialHardwareLive,
 }: ProductsCatalogClientProps) {
   const [search, setSearch] = useState("");
   const [orgFilter, setOrgFilter] = useState("ALL");
   const [isPending, startTransition] = useTransition();
   const { pushToast } = useToast();
-  const { live } = useToyotaLive(initialToyotaLive, true);
+  const { live: toyotaLive } = useToyotaLive(initialToyotaLive, true);
+  const { live: hardwareLive } = useHardwareLive(initialHardwareLive, true);
   useWorkspaceRealtime(["products"]);
 
   const mergedProducts = useMemo(() => {
-    const snap = live?.connected ? live.snapshot : null;
-    if (!snap) return products;
+    const toyotaSnap = toyotaLive?.connected ? toyotaLive.snapshot : null;
+    const hardwareSnap = hardwareLive?.connected ? hardwareLive.snapshot : null;
+    const skipSlugs = new Set<string>([
+      ...(toyotaSnap ? ["toyota-dealership"] : []),
+      ...(hardwareSnap ? ["hardware-services"] : []),
+    ]);
     return [
-      ...products.filter((p) => p.organizations?.slug !== "toyota-dealership"),
-      ...snap.products,
+      ...products.filter((p) => !p.organizations?.slug || !skipSlugs.has(p.organizations.slug)),
+      ...(toyotaSnap?.products ?? []),
+      ...(hardwareSnap?.products ?? []),
     ];
-  }, [products, live]);
+  }, [products, toyotaLive, hardwareLive]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();

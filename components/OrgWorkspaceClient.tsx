@@ -9,7 +9,7 @@ import {
 import { KpiCard } from "@/components/KpiCard";
 import { DoubleBezel } from "@/components/ui/DoubleBezel";
 import { InlineEditPill } from "@/components/ui/InlineEditPill";
-import { LiveSyncBadge, useToyotaLive } from "@/components/ui/LiveSyncBadge";
+import { LiveSyncBadge, useLiveFeed } from "@/components/ui/LiveSyncBadge";
 import { ModalShell } from "@/components/ui/ModalShell";
 import { PillButton } from "@/components/ui/PillButton";
 import { useToast } from "@/components/ui/ToastProvider";
@@ -22,7 +22,7 @@ interface OrgWorkspaceClientProps {
   records: OrgRecord[];
   stages: PipelineStage[];
   isSuperAdmin: boolean;
-  initialToyotaLive?: ToyotaLiveResult | null;
+  initialLiveFeed?: ToyotaLiveResult | null;
 }
 
 export function OrgWorkspaceClient({
@@ -30,41 +30,53 @@ export function OrgWorkspaceClient({
   records,
   stages,
   isSuperAdmin,
-  initialToyotaLive = null,
+  initialLiveFeed = null,
 }: OrgWorkspaceClientProps) {
   const [addOpen, setAddOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   const { pushToast } = useToast();
 
-  const isToyotaWorkspace = Boolean(initialToyotaLive);
-  const { live, streamStatus, refreshing, refresh } = useToyotaLive(
-    initialToyotaLive,
-    isToyotaWorkspace
-  );
-  useWorkspaceRealtime(["org_records", "pipeline_stages"], organization.id, !isToyotaWorkspace);
-  const liveSnap = live?.connected ? live.snapshot : null;
-  const isReadOnlyLive = isToyotaWorkspace;
-  const isLiveOffline = isToyotaWorkspace && !liveSnap;
+  const isHardwareWorkspace = organization.slug === "hardware-services";
+  const isLiveWorkspace = Boolean(initialLiveFeed);
+  const streamUrl = isHardwareWorkspace
+    ? "/api/live/hardware/stream"
+    : "/api/live/toyota/stream";
+  const refreshUrl = isHardwareWorkspace ? "/api/live/hardware" : "/api/live/toyota";
+  const feedName = isHardwareWorkspace ? "Iron Stock" : "Toyota Dealership";
+  const adminLabel = isHardwareWorkspace ? "Open Iron Stock Admin" : "Open Toyota Admin";
 
-  const activeKpis = liveSnap ? liveSnap.kpis : isToyotaWorkspace ? [] : organization.kpis;
+  const { live, streamStatus, refreshing, refresh } = useLiveFeed(
+    streamUrl,
+    refreshUrl,
+    initialLiveFeed,
+    isLiveWorkspace
+  );
+  useWorkspaceRealtime(["org_records", "pipeline_stages"], organization.id, !isLiveWorkspace);
+  const liveSnap = live?.connected ? live.snapshot : null;
+  const isReadOnlyLive = isLiveWorkspace;
+  const isLiveOffline = isLiveWorkspace && !liveSnap;
+
+  const activeKpis = liveSnap ? liveSnap.kpis : isLiveWorkspace ? [] : organization.kpis;
   const activeTableTitle = liveSnap
     ? liveSnap.tableTitle
-    : isToyotaWorkspace
-    ? "Recent sales & test drives"
+    : isLiveWorkspace
+    ? isHardwareWorkspace
+      ? "Recent orders & stock movements"
+      : "Recent sales & test drives"
     : organization.table_title;
   const rawColumns = liveSnap ? liveSnap.tableColumns : organization.table_columns;
   const columns =
     rawColumns.length === 5 ? rawColumns : ["Reference", "Customer", "Item", "Owner", "Status"];
-  const activeRecords = liveSnap ? liveSnap.records : isToyotaWorkspace ? [] : records;
+  const activeRecords = liveSnap ? liveSnap.records : isLiveWorkspace ? [] : records;
   const activeStages: ToyotaPipelineStage[] = liveSnap
     ? liveSnap.stages
-    : isToyotaWorkspace
+    : isLiveWorkspace
     ? []
     : stages;
   const activeSummaryPanels = liveSnap
     ? liveSnap.summaryPanels
-    : isToyotaWorkspace
+    : isLiveWorkspace
     ? []
     : organization.summary_panels;
 
@@ -138,7 +150,7 @@ export function OrgWorkspaceClient({
             </span>
             <span className="text-[12px] font-normal text-[#f4f7fb]">
               {isReadOnlyLive
-                ? "Viewing live read-only telemetry from Toyota Dealership Admin"
+                ? `Viewing live read-only telemetry from ${feedName} Admin`
                 : "Viewing as Super Admin • Organization-level workspace"}
             </span>
           </div>
@@ -151,7 +163,11 @@ export function OrgWorkspaceClient({
       <header className="animate-reveal flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-2">
           <span className="w-fit rounded-full bg-[#2e200f] px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#f5a524] ring-1 ring-[#f5a524]/25">
-            {isReadOnlyLive ? "Live dealership feed" : "Organization workspace"}
+            {isReadOnlyLive
+              ? isHardwareWorkspace
+                ? "Live hardware store feed"
+                : "Live dealership feed"
+              : "Organization workspace"}
           </span>
           <h1 className="text-[28px] font-semibold tracking-[-0.03em] text-[#f4f7fb] sm:text-[34px]">
             {organization.dashboard_title}
@@ -161,8 +177,14 @@ export function OrgWorkspaceClient({
           </p>
         </div>
 
-        {isToyotaWorkspace && (
-          <LiveSyncBadge live={live} streamStatus={streamStatus} refreshing={refreshing} onRefresh={refresh} />
+        {isLiveWorkspace && (
+          <LiveSyncBadge
+            live={live}
+            streamStatus={streamStatus}
+            refreshing={refreshing}
+            onRefresh={refresh}
+            adminLabel={adminLabel}
+          />
         )}
       </header>
 
@@ -174,8 +196,9 @@ export function OrgWorkspaceClient({
             innerClassName="flex flex-wrap items-center justify-between gap-3 px-5 py-4"
           >
             <p className="text-[13px] text-[#f4f7fb]">
-              Toyota live telemetry is offline ({live?.error ?? "unable to reach dealership feed"}).
-              Read-only lock remains active until connection resumes.
+              {feedName} live telemetry is offline (
+              {live?.error ?? `unable to reach ${feedName} feed`}). Read-only lock remains active
+              until connection resumes.
             </p>
             <button
               type="button"

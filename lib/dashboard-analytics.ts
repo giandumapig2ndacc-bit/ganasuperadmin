@@ -43,6 +43,7 @@ export interface CentralDashboardData {
   customers: number;
   avgDealCents: number;
   toyotaCloseRatePct: number | null;
+  hardwareCloseRatePct: number | null;
   monthlySeries: ToyotaMonthlyPoint[];
   periodRevenuePhp: number;
   orgContribution: OrgContributionSlice[];
@@ -68,19 +69,34 @@ export function computeCentralDashboardData(input: {
   organizations: Organization[];
   localProducts: Product[];
   toyotaLive: ToyotaLiveResult | null;
+  hardwareLive?: ToyotaLiveResult | null;
   selectedOrgSlug: string;
   period: DashboardPeriod;
 }): CentralDashboardData {
-  const { organizations, localProducts, toyotaLive, selectedOrgSlug, period } = input;
-  const snap = toyotaLive?.connected ? toyotaLive.snapshot : null;
+  const {
+    organizations,
+    localProducts,
+    toyotaLive,
+    hardwareLive = null,
+    selectedOrgSlug,
+    period,
+  } = input;
+  const toyotaSnap = toyotaLive?.connected ? toyotaLive.snapshot : null;
+  const hardwareSnap = hardwareLive?.connected ? hardwareLive.snapshot : null;
 
   const mergedOrganizations = organizations.map((org) => {
-    if (org.slug !== "toyota-dealership" || !snap) return org;
+    const liveSnap =
+      org.slug === "toyota-dealership"
+        ? toyotaSnap
+        : org.slug === "hardware-services"
+        ? hardwareSnap
+        : null;
+    if (!liveSnap) return org;
     return {
       ...org,
-      revenue_cents: snap.revenueCents,
-      customers_count: snap.customersCount,
-      closed_deals_count: snap.closedDealsCount,
+      revenue_cents: liveSnap.revenueCents,
+      customers_count: liveSnap.customersCount,
+      closed_deals_count: liveSnap.closedDealsCount,
     };
   });
 
@@ -98,10 +114,28 @@ export function computeCentralDashboardData(input: {
   const avgDealCents = closedDeals > 0 ? Math.round(groupRevenueCents / closedDeals) : 0;
 
   const includesToyota = !selectedOrg || selectedOrg.slug === "toyota-dealership";
-  const toyotaCloseRatePct = includesToyota && snap ? snap.closeRatePct : null;
+  const includesHardware = !selectedOrg || selectedOrg.slug === "hardware-services";
+  const toyotaCloseRatePct = includesToyota && toyotaSnap ? toyotaSnap.closeRatePct : null;
+  const hardwareCloseRatePct = includesHardware && hardwareSnap ? hardwareSnap.closeRatePct : null;
 
-  // Monthly revenue over time comes from real dated Toyota completed sales.
-  const rawMonthly = includesToyota && snap ? snap.monthlyRevenue : [];
+  // Monthly revenue over time merges dated completed sales from connected live feeds.
+  const monthlyMap = new Map<string, ToyotaMonthlyPoint>();
+  const liveMonthSources = [
+    ...(includesToyota && toyotaSnap ? toyotaSnap.monthlyRevenue : []),
+    ...(includesHardware && hardwareSnap ? hardwareSnap.monthlyRevenue : []),
+  ];
+  for (const pt of liveMonthSources) {
+    const existing = monthlyMap.get(pt.month);
+    if (existing) {
+      existing.revenue += pt.revenue;
+      existing.deals += pt.deals;
+    } else {
+      monthlyMap.set(pt.month, { ...pt });
+    }
+  }
+  const rawMonthly = Array.from(monthlyMap.values()).sort((a, b) =>
+    a.month.localeCompare(b.month)
+  );
   const sliceCount = period === "6m" ? 6 : period === "12m" ? 12 : rawMonthly.length;
   const monthlySeries = sliceCount > 0 ? rawMonthly.slice(-sliceCount) : [];
   const periodRevenuePhp = monthlySeries.reduce((sum, m) => sum + m.revenue, 0);
@@ -122,29 +156,35 @@ export function computeCentralDashboardData(input: {
       color: org.accent_color || CHART_PALETTE[idx % CHART_PALETTE.length],
     }));
 
-  // Top-selling items: live Toyota sales ranked first, plus scoped local catalog items when relevant.
+  // Top-selling items: live connected sales ranked first, plus scoped local catalog items.
   const orgById = new Map(mergedOrganizations.map((o) => [o.id, o]));
   const scopedIds = new Set(scopedOrganizations.map((o) => o.id));
+  const skipLocalSlugs = new Set<string>([
+    ...(toyotaSnap ? ["toyota-dealership"] : []),
+    ...(hardwareSnap ? ["hardware-services"] : []),
+  ]);
 
   const rawItems: Omit<TopItemStat, "pctOfTop" | "color">[] = [];
-  if (includesToyota && snap) {
-    for (const prod of snap.topProducts) {
-      rawItems.push({
-        id: `live-${prod.name}`,
-        name: prod.name,
-        category: prod.category,
-        orgName: prod.orgName,
-        unitsLabel: `${prod.units} ${prod.units === 1 ? "unit" : "units"}`,
-        unitsNumeric: prod.units,
-        revenuePhp: prod.revenue,
-      });
-    }
+  const liveTopSources = [
+    ...(includesToyota && toyotaSnap ? toyotaSnap.topProducts : []),
+    ...(includesHardware && hardwareSnap ? hardwareSnap.topProducts : []),
+  ];
+  for (const prod of liveTopSources) {
+    rawItems.push({
+      id: `live-${prod.orgName}-${prod.name}`,
+      name: prod.name,
+      category: prod.category,
+      orgName: prod.orgName,
+      unitsLabel: `${prod.units} ${prod.units === 1 ? "unit" : "units"}`,
+      unitsNumeric: prod.units,
+      revenuePhp: prod.revenue,
+    });
   }
 
   for (const prod of localProducts) {
     if (!scopedIds.has(prod.organization_id)) continue;
     const ownerOrg = orgById.get(prod.organization_id);
-    if (snap && ownerOrg?.slug === "toyota-dealership") continue;
+    if (ownerOrg && skipLocalSlugs.has(ownerOrg.slug)) continue;
     rawItems.push({
       id: prod.id,
       name: prod.name,
@@ -166,20 +206,22 @@ export function computeCentralDashboardData(input: {
     color: CHART_PALETTE[idx % CHART_PALETTE.length],
   }));
 
-  // Category mix across live Toyota categories + scoped non-Toyota catalog categories.
+  // Category mix across live connected categories + scoped non-live local catalog categories.
   const catAgg = new Map<string, { units: number; revenuePhp: number }>();
-  if (includesToyota && snap) {
-    for (const c of snap.categoryMix) {
-      const curr = catAgg.get(c.category) ?? { units: 0, revenuePhp: 0 };
-      curr.units += c.units;
-      curr.revenuePhp += c.revenue;
-      catAgg.set(c.category, curr);
-    }
+  const liveCategorySources = [
+    ...(includesToyota && toyotaSnap ? toyotaSnap.categoryMix : []),
+    ...(includesHardware && hardwareSnap ? hardwareSnap.categoryMix : []),
+  ];
+  for (const c of liveCategorySources) {
+    const curr = catAgg.get(c.category) ?? { units: 0, revenuePhp: 0 };
+    curr.units += c.units;
+    curr.revenuePhp += c.revenue;
+    catAgg.set(c.category, curr);
   }
   for (const prod of localProducts) {
     if (!scopedIds.has(prod.organization_id)) continue;
     const ownerOrg = orgById.get(prod.organization_id);
-    if (snap && ownerOrg?.slug === "toyota-dealership") continue;
+    if (ownerOrg && skipLocalSlugs.has(ownerOrg.slug)) continue;
     const curr = catAgg.get(prod.category) ?? { units: 0, revenuePhp: 0 };
     curr.units += 1;
     curr.revenuePhp += parsePricePhp(prod.unit_price_label);
@@ -209,6 +251,7 @@ export function computeCentralDashboardData(input: {
     customers,
     avgDealCents,
     toyotaCloseRatePct,
+    hardwareCloseRatePct,
     monthlySeries,
     periodRevenuePhp,
     orgContribution,

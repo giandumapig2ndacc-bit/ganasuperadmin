@@ -110,7 +110,7 @@ export interface ToyotaLiveSnapshot {
   reservedUnits: number;
   reservedPct: number;
   lowStockCount: number;
-  activeTestDrives: number;
+  activeTestDrives?: number;
   kpis: OrgKpi[];
   tableTitle: string;
   tableColumns: string[];

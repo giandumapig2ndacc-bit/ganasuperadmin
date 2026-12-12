@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { OrganizationsClient } from "@/components/OrganizationsClient";
 import { WorkspaceSkeleton } from "@/components/WorkspaceSkeleton";
+import { pingHardwareConnection } from "@/lib/hardware";
 import { requireWorkspaceContext } from "@/lib/supabase/server";
 import { pingToyotaConnection } from "@/lib/toyota";
 
@@ -13,12 +14,16 @@ async function OrganizationsContent() {
     redirect(ownOrg ? `/orgs/${ownOrg.slug}` : "/login");
   }
 
-  const toyotaLive = await pingToyotaConnection();
+  const [toyotaLive, hardwareLive] = await Promise.all([
+    pingToyotaConnection(),
+    pingHardwareConnection(),
+  ]);
 
   return (
     <OrganizationsClient
       organizations={organizations}
       initialToyotaLive={toyotaLive}
+      initialHardwareLive={hardwareLive}
     />
   );
 }
