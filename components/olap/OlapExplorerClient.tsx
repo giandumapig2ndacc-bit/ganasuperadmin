@@ -8,7 +8,7 @@ import { useOlapQuery } from "@/components/olap/useOlapQuery";
 import { DoubleBezel } from "@/components/ui/DoubleBezel";
 import { PillButton } from "@/components/ui/PillButton";
 import { useToast } from "@/components/ui/ToastProvider";
-import { formatRevenueCompact } from "@/lib/live-format";
+import { formatRevenueCompact } from "@/lib/types";
 import {
   aoaToCsv,
   aoaToExcelXml,
