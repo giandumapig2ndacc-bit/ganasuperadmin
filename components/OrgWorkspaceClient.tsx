@@ -38,13 +38,28 @@ export function OrgWorkspaceClient({
   const { pushToast } = useToast();
 
   const isHardwareWorkspace = organization.slug === "hardware-services";
+  const isFoodWorkspace = organization.slug === "the-hungry-moon";
   const isLiveWorkspace = Boolean(initialLiveFeed);
   const streamUrl = isHardwareWorkspace
     ? "/api/live/hardware/stream"
+    : isFoodWorkspace
+    ? "/api/live/food/stream"
     : "/api/live/toyota/stream";
-  const refreshUrl = isHardwareWorkspace ? "/api/live/hardware" : "/api/live/toyota";
-  const feedName = isHardwareWorkspace ? "Iron Stock" : "Toyota Dealership";
-  const adminLabel = isHardwareWorkspace ? "Open Iron Stock Admin" : "Open Toyota Admin";
+  const refreshUrl = isHardwareWorkspace
+    ? "/api/live/hardware"
+    : isFoodWorkspace
+    ? "/api/live/food"
+    : "/api/live/toyota";
+  const feedName = isHardwareWorkspace
+    ? "Iron Stock"
+    : isFoodWorkspace
+    ? "Hungry Moon"
+    : "Toyota Dealership";
+  const adminLabel = isHardwareWorkspace
+    ? "Open Iron Stock Admin"
+    : isFoodWorkspace
+    ? "Open Hungry Moon Admin"
+    : "Open Toyota Admin";
 
   const { live, streamStatus, refreshing, refresh } = useLiveFeed(
     streamUrl,
@@ -63,6 +78,8 @@ export function OrgWorkspaceClient({
     : isLiveWorkspace
     ? isHardwareWorkspace
       ? "Recent orders & stock movements"
+      : isFoodWorkspace
+      ? "Live orders, bookings & POs"
       : "Recent sales & test drives"
     : organization.table_title;
   const rawColumns = liveSnap ? liveSnap.tableColumns : organization.table_columns;
@@ -166,6 +183,8 @@ export function OrgWorkspaceClient({
             {isReadOnlyLive
               ? isHardwareWorkspace
                 ? "Live hardware store feed"
+                : isFoodWorkspace
+                ? "Live culinary store feed"
                 : "Live dealership feed"
               : "Organization workspace"}
           </span>

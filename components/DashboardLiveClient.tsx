@@ -4,7 +4,12 @@ import { useMemo, useState } from "react";
 import { OrgContributionDonut, RevenueOverTimeChart } from "@/components/CentralCharts";
 import { KpiCard } from "@/components/KpiCard";
 import { DoubleBezel } from "@/components/ui/DoubleBezel";
-import { LiveSyncBadge, useHardwareLive, useToyotaLive } from "@/components/ui/LiveSyncBadge";
+import {
+  LiveSyncBadge,
+  useFoodLive,
+  useHardwareLive,
+  useToyotaLive,
+} from "@/components/ui/LiveSyncBadge";
 import { PillButton } from "@/components/ui/PillButton";
 import { useWorkspaceRealtime } from "@/components/ui/useWorkspaceRealtime";
 import {
@@ -24,22 +29,26 @@ interface DashboardLiveClientProps {
   adminFirstName: string;
   toyotaOrgId: string | null;
   hardwareOrgId: string | null;
+  foodOrgId: string | null;
   organizations: Organization[];
   localProducts: Product[];
   activityLogs: ActivityLog[];
   initialToyotaLive: ToyotaLiveResult;
   initialHardwareLive: ToyotaLiveResult;
+  initialFoodLive: ToyotaLiveResult;
 }
 
 export function DashboardLiveClient({
   adminFirstName,
   toyotaOrgId,
   hardwareOrgId,
+  foodOrgId,
   organizations,
   localProducts,
   activityLogs,
   initialToyotaLive,
   initialHardwareLive,
+  initialFoodLive,
 }: DashboardLiveClientProps) {
   const {
     live: toyotaLive,
@@ -53,6 +62,12 @@ export function DashboardLiveClient({
     refreshing: refreshingHardware,
     refresh: refreshHardware,
   } = useHardwareLive(initialHardwareLive, true);
+  const {
+    live: foodLive,
+    streamStatus: foodStatus,
+    refreshing: refreshingFood,
+    refresh: refreshFood,
+  } = useFoodLive(initialFoodLive, true);
   useWorkspaceRealtime(["organizations", "products", "activity_logs"]);
   const [selectedOrgSlug, setSelectedOrgSlug] = useState<string>("ALL");
   const [period, setPeriod] = useState<DashboardPeriod>("12m");
@@ -66,18 +81,21 @@ export function DashboardLiveClient({
         localProducts,
         toyotaLive,
         hardwareLive,
+        foodLive,
         selectedOrgSlug,
         period,
       }),
-    [organizations, localProducts, toyotaLive, hardwareLive, selectedOrgSlug, period]
+    [organizations, localProducts, toyotaLive, hardwareLive, foodLive, selectedOrgSlug, period]
   );
 
   const mergedActivityLogs = useMemo(() => {
     const toyotaSnap = toyotaLive?.connected ? toyotaLive.snapshot : null;
     const hardwareSnap = hardwareLive?.connected ? hardwareLive.snapshot : null;
+    const foodSnap = foodLive?.connected ? foodLive.snapshot : null;
     const hideOrgIds = new Set<string>([
       ...(toyotaSnap && toyotaOrgId ? [toyotaOrgId] : []),
       ...(hardwareSnap && hardwareOrgId ? [hardwareOrgId] : []),
+      ...(foodSnap && foodOrgId ? [foodOrgId] : []),
     ]);
     const scopedOrgId = dashboard.selectedOrg?.id ?? null;
     const baseLogs = activityLogs.filter((log) => {
@@ -89,9 +107,12 @@ export function DashboardLiveClient({
       selectedOrgSlug === "ALL" || selectedOrgSlug === "toyota-dealership";
     const includeHardwareLogs =
       selectedOrgSlug === "ALL" || selectedOrgSlug === "hardware-services";
+    const includeFoodLogs =
+      selectedOrgSlug === "ALL" || selectedOrgSlug === "the-hungry-moon";
     const liveFeedLogs = [
       ...(includeToyotaLogs ? toyotaSnap?.activities ?? [] : []),
       ...(includeHardwareLogs ? hardwareSnap?.activities ?? [] : []),
+      ...(includeFoodLogs ? foodSnap?.activities ?? [] : []),
     ];
     return [...liveFeedLogs, ...baseLogs]
       .sort((a, b) => (b.created_at ?? "").localeCompare(a.created_at ?? ""))
@@ -100,35 +121,41 @@ export function DashboardLiveClient({
     activityLogs,
     toyotaLive,
     hardwareLive,
+    foodLive,
     toyotaOrgId,
     hardwareOrgId,
+    foodOrgId,
     selectedOrgSlug,
     dashboard.selectedOrg,
   ]);
 
   const toyotaConnected = Boolean(toyotaLive?.connected);
   const hardwareConnected = Boolean(hardwareLive?.connected);
+  const foodConnected = Boolean(foodLive?.connected);
+  const activeFeedNames = [
+    ...(foodConnected ? ["Hungry Moon"] : []),
+    ...(hardwareConnected ? ["Iron Stock"] : []),
+    ...(toyotaConnected ? ["Toyota"] : []),
+  ];
   const liveSubtitle =
-    toyotaConnected && hardwareConnected
-      ? "Cross-organization performance • Toyota & Iron Stock live feeds active"
-      : toyotaConnected
-      ? "Cross-organization performance • Toyota Dealership live feed active"
-      : hardwareConnected
-      ? "Cross-organization performance • Iron Stock live feed active"
+    activeFeedNames.length > 0
+      ? `Cross-organization performance • ${activeFeedNames.join(", ")} live`
       : "Cross-organization performance";
 
   const closeRateDetail =
-    selectedOrgSlug === "hardware-services" && dashboard.hardwareCloseRatePct !== null
+    selectedOrgSlug === "the-hungry-moon" && dashboard.foodCloseRatePct !== null
+      ? `${dashboard.foodCloseRatePct}% Hungry Moon completion`
+      : selectedOrgSlug === "hardware-services" && dashboard.hardwareCloseRatePct !== null
       ? `${dashboard.hardwareCloseRatePct}% Iron Stock close rate`
       : selectedOrgSlug === "toyota-dealership" && dashboard.toyotaCloseRatePct !== null
       ? `${dashboard.toyotaCloseRatePct}% Toyota close rate`
-      : dashboard.toyotaCloseRatePct !== null && dashboard.hardwareCloseRatePct !== null
-      ? `${dashboard.toyotaCloseRatePct}% Toyota · ${dashboard.hardwareCloseRatePct}% Iron Stock`
-      : dashboard.toyotaCloseRatePct !== null
-      ? `${dashboard.toyotaCloseRatePct}% Toyota close rate`
-      : dashboard.hardwareCloseRatePct !== null
-      ? `${dashboard.hardwareCloseRatePct}% Iron Stock close rate`
-      : "Completed orders";
+      : [
+          dashboard.foodCloseRatePct !== null ? `${dashboard.foodCloseRatePct}% Food` : null,
+          dashboard.toyotaCloseRatePct !== null ? `${dashboard.toyotaCloseRatePct}% Toyota` : null,
+          dashboard.hardwareCloseRatePct !== null ? `${dashboard.hardwareCloseRatePct}% Hardware` : null,
+        ]
+          .filter(Boolean)
+          .join(" · ") || "Completed orders";
 
   const activeItem =
     dashboard.topItems.find((i) => i.id === selectedItemId) ?? dashboard.topItems[0] ?? null;
@@ -195,15 +222,24 @@ export function DashboardLiveClient({
                 feedName="Iron Stock"
                 adminLabel="Open Iron Stock Admin"
               />
+            ) : selectedOrgSlug === "the-hungry-moon" ? (
+              <LiveSyncBadge
+                live={foodLive}
+                streamStatus={foodStatus}
+                refreshing={refreshingFood}
+                onRefresh={refreshFood}
+                feedName="Hungry Moon"
+                adminLabel="Open Hungry Moon Admin"
+              />
             ) : (
               <>
                 <LiveSyncBadge
-                  live={toyotaLive}
-                  streamStatus={toyotaStatus}
-                  refreshing={refreshingToyota}
-                  onRefresh={refreshToyota}
-                  feedName="Toyota"
-                  adminLabel="Toyota Admin"
+                  live={foodLive}
+                  streamStatus={foodStatus}
+                  refreshing={refreshingFood}
+                  onRefresh={refreshFood}
+                  feedName="Hungry Moon"
+                  adminLabel="Hungry Moon"
                   showRefresh={false}
                 />
                 <LiveSyncBadge
@@ -212,18 +248,27 @@ export function DashboardLiveClient({
                   refreshing={refreshingHardware}
                   onRefresh={refreshHardware}
                   feedName="Iron Stock"
-                  adminLabel="Iron Stock Admin"
+                  adminLabel="Iron Stock"
+                  showRefresh={false}
+                />
+                <LiveSyncBadge
+                  live={toyotaLive}
+                  streamStatus={toyotaStatus}
+                  refreshing={refreshingToyota}
+                  onRefresh={refreshToyota}
+                  feedName="Toyota"
+                  adminLabel="Toyota"
                   showRefresh={false}
                 />
                 <button
                   type="button"
                   onClick={() => {
-                    void Promise.all([refreshToyota(), refreshHardware()]);
+                    void Promise.all([refreshToyota(), refreshHardware(), refreshFood()]);
                   }}
-                  disabled={refreshingToyota || refreshingHardware}
+                  disabled={refreshingToyota || refreshingHardware || refreshingFood}
                   className="min-h-[34px] cursor-pointer whitespace-nowrap rounded-full bg-white/[0.05] px-3.5 py-1.5 text-[11px] font-semibold text-[#f4f7fb] ring-1 ring-white/[0.1] transition-all duration-300 hover:bg-white/[0.09] hover:ring-[#f5a524]/40 disabled:opacity-60"
                 >
-                  {refreshingToyota || refreshingHardware ? "Syncing..." : "Refresh all"}
+                  {refreshingToyota || refreshingHardware || refreshingFood ? "Syncing..." : "Refresh all"}
                 </button>
               </>
             )}
@@ -625,7 +670,8 @@ export function DashboardLiveClient({
         {dashboard.mergedOrganizations.map((org, idx) => {
           const isLiveCard =
             (org.slug === "toyota-dealership" && toyotaConnected) ||
-            (org.slug === "hardware-services" && hardwareConnected);
+            (org.slug === "hardware-services" && hardwareConnected) ||
+            (org.slug === "the-hungry-moon" && foodConnected);
           const isScoped = selectedOrgSlug === org.slug;
           return (
             <DoubleBezel

@@ -44,6 +44,7 @@ export interface CentralDashboardData {
   avgDealCents: number;
   toyotaCloseRatePct: number | null;
   hardwareCloseRatePct: number | null;
+  foodCloseRatePct: number | null;
   monthlySeries: ToyotaMonthlyPoint[];
   periodRevenuePhp: number;
   orgContribution: OrgContributionSlice[];
@@ -70,6 +71,7 @@ export function computeCentralDashboardData(input: {
   localProducts: Product[];
   toyotaLive: ToyotaLiveResult | null;
   hardwareLive?: ToyotaLiveResult | null;
+  foodLive?: ToyotaLiveResult | null;
   selectedOrgSlug: string;
   period: DashboardPeriod;
 }): CentralDashboardData {
@@ -78,11 +80,13 @@ export function computeCentralDashboardData(input: {
     localProducts,
     toyotaLive,
     hardwareLive = null,
+    foodLive = null,
     selectedOrgSlug,
     period,
   } = input;
   const toyotaSnap = toyotaLive?.connected ? toyotaLive.snapshot : null;
   const hardwareSnap = hardwareLive?.connected ? hardwareLive.snapshot : null;
+  const foodSnap = foodLive?.connected ? foodLive.snapshot : null;
 
   const mergedOrganizations = organizations.map((org) => {
     const liveSnap =
@@ -90,6 +94,8 @@ export function computeCentralDashboardData(input: {
         ? toyotaSnap
         : org.slug === "hardware-services"
         ? hardwareSnap
+        : org.slug === "the-hungry-moon"
+        ? foodSnap
         : null;
     if (!liveSnap) return org;
     return {
@@ -115,14 +121,17 @@ export function computeCentralDashboardData(input: {
 
   const includesToyota = !selectedOrg || selectedOrg.slug === "toyota-dealership";
   const includesHardware = !selectedOrg || selectedOrg.slug === "hardware-services";
+  const includesFood = !selectedOrg || selectedOrg.slug === "the-hungry-moon";
   const toyotaCloseRatePct = includesToyota && toyotaSnap ? toyotaSnap.closeRatePct : null;
   const hardwareCloseRatePct = includesHardware && hardwareSnap ? hardwareSnap.closeRatePct : null;
+  const foodCloseRatePct = includesFood && foodSnap ? foodSnap.closeRatePct : null;
 
   // Monthly revenue over time merges dated completed sales from connected live feeds.
   const monthlyMap = new Map<string, ToyotaMonthlyPoint>();
   const liveMonthSources = [
     ...(includesToyota && toyotaSnap ? toyotaSnap.monthlyRevenue : []),
     ...(includesHardware && hardwareSnap ? hardwareSnap.monthlyRevenue : []),
+    ...(includesFood && foodSnap ? foodSnap.monthlyRevenue : []),
   ];
   for (const pt of liveMonthSources) {
     const existing = monthlyMap.get(pt.month);
@@ -162,12 +171,14 @@ export function computeCentralDashboardData(input: {
   const skipLocalSlugs = new Set<string>([
     ...(toyotaSnap ? ["toyota-dealership"] : []),
     ...(hardwareSnap ? ["hardware-services"] : []),
+    ...(foodSnap ? ["the-hungry-moon", "food-manufacturing"] : []),
   ]);
 
   const rawItems: Omit<TopItemStat, "pctOfTop" | "color">[] = [];
   const liveTopSources = [
     ...(includesToyota && toyotaSnap ? toyotaSnap.topProducts : []),
     ...(includesHardware && hardwareSnap ? hardwareSnap.topProducts : []),
+    ...(includesFood && foodSnap ? foodSnap.topProducts : []),
   ];
   for (const prod of liveTopSources) {
     rawItems.push({
@@ -211,6 +222,7 @@ export function computeCentralDashboardData(input: {
   const liveCategorySources = [
     ...(includesToyota && toyotaSnap ? toyotaSnap.categoryMix : []),
     ...(includesHardware && hardwareSnap ? hardwareSnap.categoryMix : []),
+    ...(includesFood && foodSnap ? foodSnap.categoryMix : []),
   ];
   for (const c of liveCategorySources) {
     const curr = catAgg.get(c.category) ?? { units: 0, revenuePhp: 0 };
@@ -252,6 +264,7 @@ export function computeCentralDashboardData(input: {
     avgDealCents,
     toyotaCloseRatePct,
     hardwareCloseRatePct,
+    foodCloseRatePct,
     monthlySeries,
     periodRevenuePhp,
     orgContribution,

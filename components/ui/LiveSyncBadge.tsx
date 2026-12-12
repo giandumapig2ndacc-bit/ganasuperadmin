@@ -112,6 +112,10 @@ export function useHardwareLive(initial: ToyotaLiveResult | null, enabled = true
   return useLiveFeed("/api/live/hardware/stream", "/api/live/hardware", initial, enabled);
 }
 
+export function useFoodLive(initial: ToyotaLiveResult | null, enabled = true) {
+  return useLiveFeed("/api/live/food/stream", "/api/live/food", initial, enabled);
+}
+
 interface LiveSyncBadgeProps {
   live: ToyotaLiveResult | null;
   streamStatus?: ToyotaStreamStatus;

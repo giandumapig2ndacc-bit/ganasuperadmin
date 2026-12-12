@@ -16,22 +16,14 @@ begin
     dashboard_title, dashboard_subtitle, table_title, table_columns, kpis, summary_panels, created_at
   ) values
   (
-    v_food_id, 'food-manufacturing', 'Food Manufacturing', 'Industrial food production',
-    'factory', '#f97316', 'ACTIVE', 'Maya Chen', 'maya@foodmfg.com',
+    v_food_id, 'the-hungry-moon', 'The Hungry Moon', 'Celestial Kitchen • Culinary & F&B',
+    'factory', '#f97316', 'ACTIVE', 'Selene Arcilla', 'selene@hungrymoon.ph',
     124000000, 128, 42,
-    'Food Manufacturing Dashboard', 'Production, inventory, quality, and commercial performance',
-    'Customer orders',
-    '["Order","Customer","Product","Quantity","Status"]'::jsonb,
-    '[
-      {"label":"Production batches","value":"24 active","detail":"6 completed today","icon":"boxes"},
-      {"label":"Raw material stock","value":"82%","detail":"4 items below par","icon":"warehouse"},
-      {"label":"Output / yield","value":"96.4%","detail":"↑ 1.8% this week","icon":"gauge"},
-      {"label":"Quality control","value":"98.7%","detail":"2 holds pending","icon":"shield-check"}
-    ]'::jsonb,
-    '[
-      {"title":"Output & yield","body":"18,420 units produced • 96.4% yield • Line 3 is leading throughput."},
-      {"title":"Quality control","body":"98.7% pass rate • 2 batches on hold • Next audit Friday."}
-    ]'::jsonb,
+    'The Hungry Moon Dashboard', 'Live sales, reservations, procurement, and operations',
+    'Latest orders & reservations',
+    '["Reference","Customer","Item","Amount / Qty","Status"]'::jsonb,
+    '[]'::jsonb,
+    '[]'::jsonb,
     now() - interval '3 days'
   ),
   (
@@ -74,17 +66,11 @@ begin
   )
   on conflict (slug) do nothing;
 
-  -- Products (8 records matching Figma Consolidated Products)
+  -- Products (non-live fallback rows cleared; live feeds hydrate Toyota, Iron Stock, and The Hungry Moon)
   if not exists (select 1 from public.products) then
     insert into public.products (organization_id, name, category, unit_price_label, availability, updated_label, created_at) values
-      (v_food_id, 'Premium Flour Blend', 'Raw product', '₱42.00 / bag', 'In stock', 'Sep 21', now() - interval '8 hours'),
-      (v_food_id, 'Private Label Production', 'Manufacturing service', 'From ₱8,500', 'Available', 'Sep 20', now() - interval '7 hours'),
       (v_hw_id, 'Preventive Maintenance', 'Service plan', '₱249 / visit', 'Available', 'Sep 21', now() - interval '6 hours'),
-      (v_hw_id, 'Hydraulic Pump Repair', 'Repair service', 'From ₱680', '3-day lead', 'Sep 19', now() - interval '5 hours'),
-      (v_toy_id, 'Toyota Camry Hybrid', 'Vehicle', '₱32,400', '12 units', 'Sep 21', now() - interval '4 hours'),
-      (v_toy_id, 'Toyota RAV4', 'Vehicle', '₱35,900', '8 units', 'Sep 21', now() - interval '3 hours'),
-      (v_toy_id, 'Fleet Service Package', 'Service plan', '₱1,240 / yr', 'Available', 'Sep 18', now() - interval '2 hours'),
-      (v_hw_id, 'Industrial Parts Kit', 'Parts', '₱390', 'Low stock', 'Sep 20', now() - interval '1 hour');
+      (v_toy_id, 'Toyota Camry Hybrid', 'Vehicle', '₱32,400', '12 units', 'Sep 21', now() - interval '4 hours');
   end if;
 
   -- Operational records

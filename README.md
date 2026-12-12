@@ -30,6 +30,12 @@ Multi-organization Super Admin dashboard built with Next.js 16 (App Router), Tai
    HARDWARE_ADMIN_EMAIL=<hardware-sync-email>
    HARDWARE_ADMIN_PASSWORD=<hardware-sync-password>
    HARDWARE_ADMIN_URL=https://aclint-hardware-system.vercel.app
+
+   # Server-only The Hungry Moon (Food) live KPI connection (never prefix with NEXT_PUBLIC_)
+   FOOD_SUPABASE_URL=https://<hungry-moon-project-ref>.supabase.co
+   FOOD_SUPABASE_PUBLISHABLE_KEY=<hungry-moon-publishable-key>
+   FOOD_SUPABASE_SERVICE_ROLE_KEY=<hungry-moon-service-role-key>
+   FOOD_ADMIN_URL=https://hungry-moon.vercel.app/#/ops/admin
    ```
 
 3. Apply database schema (`supabase/migrations/`) and seed demo data (`supabase/seed.sql`) in your Supabase project.

@@ -27,12 +27,14 @@ interface OrganizationsClientProps {
   organizations: Organization[];
   initialToyotaLive: ToyotaLiveResult;
   initialHardwareLive: ToyotaLiveResult;
+  initialFoodLive: ToyotaLiveResult;
 }
 
 export function OrganizationsClient({
   organizations,
   initialToyotaLive,
   initialHardwareLive,
+  initialFoodLive,
 }: OrganizationsClientProps) {
   const [modalOpen, setModalOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -43,14 +45,15 @@ export function OrganizationsClient({
   function getLiveRowMeta(slug: string) {
     const isToyota = slug === "toyota-dealership";
     const isHardware = slug === "hardware-services";
-    if (!isToyota && !isHardware) return null;
-    const feed = isToyota ? initialToyotaLive : initialHardwareLive;
+    const isFood = slug === "the-hungry-moon";
+    if (!isToyota && !isHardware && !isFood) return null;
+    const feed = isToyota ? initialToyotaLive : isHardware ? initialHardwareLive : initialFoodLive;
     const connected = Boolean(feed?.connected);
     return {
       connected,
       statusLabel: connected ? "LIVE" : "OFFLINE",
       adminUrl: feed.adminUrl,
-      adminLabel: isToyota ? "Toyota Admin" : "Iron Stock Admin",
+      adminLabel: isToyota ? "Toyota Admin" : isHardware ? "Iron Stock Admin" : "Hungry Moon Admin",
     };
   }
 

@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
 import { OrgWorkspaceClient } from "@/components/OrgWorkspaceClient";
 import { WorkspaceSkeleton } from "@/components/WorkspaceSkeleton";
+import { fetchFoodSnapshot } from "@/lib/food";
 import { fetchHardwareSnapshot } from "@/lib/hardware";
 import { requireWorkspaceContext } from "@/lib/supabase/server";
 import { fetchToyotaSnapshot } from "@/lib/toyota";
@@ -27,7 +28,8 @@ async function OrgWorkspaceContent({ params }: { params: Promise<{ slug: string 
 
   const isToyota = organization.slug === "toyota-dealership";
   const isHardware = organization.slug === "hardware-services";
-  const isLiveFeed = isToyota || isHardware;
+  const isFood = organization.slug === "the-hungry-moon";
+  const isLiveFeed = isToyota || isHardware || isFood;
 
   // shortcut: capped at 200 operational records; add pagination when an org exceeds 200 active records
   const [{ data: recordsData }, { data: stagesData }, initialLiveFeed] = await Promise.all([
@@ -51,6 +53,8 @@ async function OrgWorkspaceContent({ params }: { params: Promise<{ slug: string 
       ? fetchToyotaSnapshot(organization.id)
       : isHardware
       ? fetchHardwareSnapshot(organization.id)
+      : isFood
+      ? fetchFoodSnapshot(organization.id)
       : Promise.resolve(null),
   ]);
 

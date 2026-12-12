@@ -37,6 +37,9 @@ export function authorizeSuperAdminCheck(
 }
 
 export function readOnlyErrorForSlug(slug?: string | null): string | null {
+  if (slug === "the-hungry-moon") {
+    return "The Hungry Moon is a live read-only feed. Make changes inside Hungry Moon Admin.";
+  }
   if (slug === "toyota-dealership") {
     return "Toyota Dealership is a live read-only feed. Make changes inside Toyota Admin.";
   }

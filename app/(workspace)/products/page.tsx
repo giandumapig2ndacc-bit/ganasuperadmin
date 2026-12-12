@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { ProductsCatalogClient } from "@/components/ProductsCatalogClient";
 import { WorkspaceSkeleton } from "@/components/WorkspaceSkeleton";
+import { fetchFoodSnapshot } from "@/lib/food";
 import { fetchHardwareSnapshot } from "@/lib/hardware";
 import { requireWorkspaceContext } from "@/lib/supabase/server";
 import { fetchToyotaSnapshot } from "@/lib/toyota";
@@ -17,9 +18,10 @@ async function ProductsContent() {
 
   const toyotaOrgId = organizations.find((o) => o.slug === "toyota-dealership")?.id;
   const hardwareOrgId = organizations.find((o) => o.slug === "hardware-services")?.id;
+  const foodOrgId = organizations.find((o) => o.slug === "the-hungry-moon")?.id;
 
   // shortcut: capped at 200 rows for client filtering; move search/filter to SQL query params when a catalog exceeds 200 items
-  const [{ data: productsData }, toyotaLive, hardwareLive] = await Promise.all([
+  const [{ data: productsData }, toyotaLive, hardwareLive, foodLive] = await Promise.all([
     supabase
       .from("products")
       .select("*, organizations(name, slug)")
@@ -27,6 +29,7 @@ async function ProductsContent() {
       .limit(200),
     fetchToyotaSnapshot(toyotaOrgId),
     fetchHardwareSnapshot(hardwareOrgId),
+    fetchFoodSnapshot(foodOrgId),
   ]);
 
   return (
@@ -35,6 +38,7 @@ async function ProductsContent() {
       organizations={organizations}
       initialToyotaLive={toyotaLive}
       initialHardwareLive={hardwareLive}
+      initialFoodLive={foodLive}
     />
   );
 }
