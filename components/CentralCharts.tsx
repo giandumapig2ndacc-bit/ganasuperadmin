@@ -8,6 +8,7 @@ import { formatPhp, formatRevenueCompact } from "@/lib/types";
 interface RevenueOverTimeChartProps {
   series: ToyotaMonthlyPoint[];
   scopedOrgName: string | null;
+  unitWord?: "order" | "sale";
 }
 
 function roundedTopBarPath(x: number, y: number, w: number, h: number, r: number): string {
@@ -25,7 +26,11 @@ function roundedTopBarPath(x: number, y: number, w: number, h: number, r: number
   ].join(" ");
 }
 
-export function RevenueOverTimeChart({ series, scopedOrgName }: RevenueOverTimeChartProps) {
+export function RevenueOverTimeChart({
+  series,
+  scopedOrgName,
+  unitWord = "order",
+}: RevenueOverTimeChartProps) {
   const [activeIdx, setActiveIdx] = useState<number | null>(null);
 
   if (series.length === 0) {
@@ -166,7 +171,7 @@ export function RevenueOverTimeChart({ series, scopedOrgName }: RevenueOverTimeC
                   className="cursor-pointer focus:outline-none"
                   role="button"
                   tabIndex={0}
-                  aria-label={`${bar.label}: ${formatPhp(bar.revenue)}, ${bar.deals} deals`}
+                  aria-label={`${bar.label}: ${formatPhp(bar.revenue)}, ${bar.deals.toLocaleString("en-US")} ${bar.deals === 1 ? unitWord : `${unitWord}s`}`}
                   onMouseEnter={() => setActiveIdx(idx)}
                   onFocus={() => setActiveIdx(idx)}
                   onClick={() => setActiveIdx(idx)}
@@ -181,7 +186,8 @@ export function RevenueOverTimeChart({ series, scopedOrgName }: RevenueOverTimeC
         <span>Hover or tap a bar to inspect monthly revenue</span>
         <span className="font-mono text-[#f4f7fb]">
           {inspected.label} • <span className="text-[#f5a524]">{formatPhp(inspected.revenue)}</span>{" "}
-          ({inspected.deals} {inspected.deals === 1 ? "deal" : "deals"})
+          ({inspected.deals.toLocaleString("en-US")}{" "}
+          {inspected.deals === 1 ? unitWord : `${unitWord}s`})
         </span>
       </div>
     </div>

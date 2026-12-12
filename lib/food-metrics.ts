@@ -326,26 +326,26 @@ export function computeFoodSnapshot(
 
   const kpis: OrgKpi[] = [
     {
-      label: "Total revenue",
+      label: "Cumulative revenue",
       value: fmtPhp(completedRevenue),
-      detail: `${closedDealsCount.toLocaleString("en-US")} orders across ${dailyStats.length} days`,
+      detail: `${closedDealsCount.toLocaleString("en-US")} orders · ${dailyStats.length.toLocaleString("en-US")} days`,
       icon: "boxes",
     },
     {
-      label: "Avg order value",
-      value: fmtPhp(avgDealValue),
-      detail: `Latest day: ${fmtPhp(latestRev)} · ${latestOrders} orders`,
+      label: "Latest day sales",
+      value: fmtPhp(latestRev),
+      detail: `${latestOrders.toLocaleString("en-US")} orders · ${fmtPhp(avgDealValue)} avg`,
       icon: "gauge",
     },
     {
-      label: "Supply & wastage",
+      label: "Procurement",
       value: `${receivedPos} POs received`,
-      detail: `${fmtPhp(wastageCost)} wastage · ${wastage.length} logs`,
+      detail: `${fmtPhp(wastageCost)} wastage across ${wastage.length} logs`,
       icon: "warehouse",
     },
     {
       label: "Bookings & shifts",
-      value: `${reservations.length} bookings`,
+      value: `${reservations.length} reservations`,
       detail: `${pendingRes} pending · ${shifts.length} shifts active`,
       icon: "shield-check",
     },

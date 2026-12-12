@@ -41,6 +41,7 @@ export interface LiveFeedMeta {
   adminLabel: string;
   shortAdminLabel: string;
   eyebrow: string;
+  pipelineTitle: string;
   streamUrl: string;
   refreshUrl: string;
   defaultTableTitle: string;
@@ -53,6 +54,7 @@ export const LIVE_FEEDS: Record<string, LiveFeedMeta> = {
     adminLabel: "Open Hungry Moon Admin",
     shortAdminLabel: "Hungry Moon Admin",
     eyebrow: "Live culinary store feed",
+    pipelineTitle: "Bookings & order flow",
     streamUrl: "/api/live/food/stream",
     refreshUrl: "/api/live/food",
     defaultTableTitle: "Live orders, bookings & POs",
@@ -63,6 +65,7 @@ export const LIVE_FEEDS: Record<string, LiveFeedMeta> = {
     adminLabel: "Open Iron Stock Admin",
     shortAdminLabel: "Iron Stock Admin",
     eyebrow: "Live hardware store feed",
+    pipelineTitle: "Order pipeline",
     streamUrl: "/api/live/hardware/stream",
     refreshUrl: "/api/live/hardware",
     defaultTableTitle: "Recent orders & stock movements",
@@ -74,6 +77,7 @@ export const LIVE_FEEDS: Record<string, LiveFeedMeta> = {
     adminLabel: "Open Toyota Admin",
     shortAdminLabel: "Toyota Admin",
     eyebrow: "Live dealership feed",
+    pipelineTitle: "Sales pipeline",
     streamUrl: "/api/live/toyota/stream",
     refreshUrl: "/api/live/toyota",
     defaultTableTitle: "Recent sales & test drives",

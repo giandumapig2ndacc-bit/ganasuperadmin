@@ -142,20 +142,22 @@ export function DashboardLiveClient({
       ? `Cross-organization performance • ${activeFeedNames.join(", ")} live`
       : "Cross-organization performance";
 
+  const isToyotaScoped = selectedOrgSlug === "toyota-dealership";
   const closeRateDetail =
     selectedOrgSlug === "the-hungry-moon" && dashboard.foodCloseRatePct !== null
-      ? `${dashboard.foodCloseRatePct}% Hungry Moon completion`
+      ? `${dashboard.foodCloseRatePct}% order completion`
       : selectedOrgSlug === "hardware-services" && dashboard.hardwareCloseRatePct !== null
       ? `${dashboard.hardwareCloseRatePct}% Iron Stock close rate`
-      : selectedOrgSlug === "toyota-dealership" && dashboard.toyotaCloseRatePct !== null
+      : isToyotaScoped && dashboard.toyotaCloseRatePct !== null
       ? `${dashboard.toyotaCloseRatePct}% Toyota close rate`
-      : [
-          dashboard.foodCloseRatePct !== null ? `${dashboard.foodCloseRatePct}% Food` : null,
-          dashboard.toyotaCloseRatePct !== null ? `${dashboard.toyotaCloseRatePct}% Toyota` : null,
-          dashboard.hardwareCloseRatePct !== null ? `${dashboard.hardwareCloseRatePct}% Hardware` : null,
-        ]
-          .filter(Boolean)
-          .join(" · ") || "Completed orders";
+      : activeFeedNames.length > 0
+      ? `Across ${activeFeedNames.length} live ${activeFeedNames.length === 1 ? "business" : "businesses"}`
+      : "Completed orders";
+
+  const pipelineValueLabel =
+    dashboard.activePipelinePhp >= 1_000_000
+      ? formatRevenueCompact(Math.round(dashboard.activePipelinePhp * 100))
+      : formatPhp(dashboard.activePipelinePhp);
 
   const activeItem =
     dashboard.topItems.find((i) => i.id === selectedItemId) ?? dashboard.topItems[0] ?? null;
@@ -299,29 +301,37 @@ export function DashboardLiveClient({
         />
         <KpiCard
           delayMs={100}
-          label="Closed deals"
+          label={isToyotaScoped ? "Closed sales" : "Completed orders"}
           value={dashboard.closedDeals.toLocaleString("en-US")}
           detail={closeRateDetail}
           icon="check-circle"
         />
         <KpiCard
           delayMs={150}
-          label="Customers"
+          label="Tracked customers"
           value={dashboard.customers.toLocaleString("en-US")}
           detail={
-            dashboard.selectedOrg
-              ? dashboard.selectedOrg.tagline
-              : `Across ${dashboard.mergedOrganizations.length} organizations`
+            dashboard.selectedOrg ? dashboard.selectedOrg.tagline : "CRM & buyer accounts"
           }
           icon="users"
         />
-        <KpiCard
-          delayMs={200}
-          label="Average deal value"
-          value={formatRevenueCompact(dashboard.avgDealCents)}
-          detail="Revenue divided by deals"
-          icon="gauge"
-        />
+        {dashboard.selectedOrg ? (
+          <KpiCard
+            delayMs={200}
+            label={isToyotaScoped ? "Average deal value" : "Average order value"}
+            value={formatPhp(Math.round(dashboard.avgDealCents / 100))}
+            detail={isToyotaScoped ? "Per closed sale" : "Per completed order"}
+            icon="gauge"
+          />
+        ) : (
+          <KpiCard
+            delayMs={200}
+            label="Active pipeline"
+            value={pipelineValueLabel}
+            detail={`${dashboard.activePipelineCount.toLocaleString("en-US")} open orders & deals`}
+            icon="gauge"
+          />
+        )}
       </section>
 
       {/* Row 2: Revenue Over Time + Organization Contribution Donut */}
@@ -392,6 +402,7 @@ export function DashboardLiveClient({
           <RevenueOverTimeChart
             series={dashboard.monthlySeries}
             scopedOrgName={dashboard.selectedOrg?.name ?? null}
+            unitWord={isToyotaScoped ? "sale" : "order"}
           />
         </DoubleBezel>
 
@@ -478,7 +489,9 @@ export function DashboardLiveClient({
             })}
             {dashboard.topItems.length === 0 && (
               <p className="py-6 text-center text-[12px] text-[#607089]">
-                No items recorded for this filter.
+                {selectedOrgSlug === "the-hungry-moon"
+                  ? "Item-level dish sales appear once live orders sync to hm_orders."
+                  : "No items recorded for this filter."}
               </p>
             )}
           </div>
@@ -563,7 +576,8 @@ export function DashboardLiveClient({
             {activeCat ? (
               <span>
                 <strong className="text-[#f4f7fb]">{activeCat.category}:</strong>{" "}
-                {formatPhp(activeCat.revenuePhp)} across {activeCat.unitsLabel}
+                {formatPhp(activeCat.revenuePhp)}
+                {activeCat.unitsCount > 0 ? ` across ${activeCat.unitsLabel}` : ""}
               </span>
             ) : (
               <span>Click a category above for exact peso totals</span>
@@ -720,15 +734,15 @@ export function DashboardLiveClient({
                     Customers
                   </span>
                   <span className="font-mono text-[13px] font-semibold tabular-nums text-[#f4f7fb]">
-                    {org.customers_count}
+                    {org.customers_count.toLocaleString("en-US")}
                   </span>
                 </div>
                 <div className="flex min-w-0 flex-col gap-1">
                   <span className="text-[9px] font-medium uppercase tracking-[0.14em] text-[#607089]">
-                    Closed
+                    {org.slug === "toyota-dealership" ? "Sales" : "Orders"}
                   </span>
                   <span className="font-mono text-[13px] font-semibold tabular-nums text-[#f4f7fb]">
-                    {org.closed_deals_count}
+                    {org.closed_deals_count.toLocaleString("en-US")}
                   </span>
                 </div>
               </div>

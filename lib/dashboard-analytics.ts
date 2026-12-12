@@ -18,6 +18,7 @@ export interface TopItemStat {
 
 export interface CategoryStat {
   category: string;
+  unitsCount: number;
   unitsLabel: string;
   revenuePhp: number;
   pctOfTop: number;
@@ -42,6 +43,8 @@ export interface CentralDashboardData {
   closedDeals: number;
   customers: number;
   avgDealCents: number;
+  activePipelinePhp: number;
+  activePipelineCount: number;
   toyotaCloseRatePct: number | null;
   hardwareCloseRatePct: number | null;
   foodCloseRatePct: number | null;
@@ -125,6 +128,15 @@ export function computeCentralDashboardData(input: {
   const toyotaCloseRatePct = includesToyota && toyotaSnap ? toyotaSnap.closeRatePct : null;
   const hardwareCloseRatePct = includesHardware && hardwareSnap ? hardwareSnap.closeRatePct : null;
   const foodCloseRatePct = includesFood && foodSnap ? foodSnap.closeRatePct : null;
+
+  const activePipelinePhp =
+    (includesToyota && toyotaSnap ? toyotaSnap.openPipelineAmount : 0) +
+    (includesHardware && hardwareSnap ? hardwareSnap.openPipelineAmount : 0) +
+    (includesFood && foodSnap ? foodSnap.openPipelineAmount : 0);
+  const activePipelineCount =
+    (includesToyota && toyotaSnap ? toyotaSnap.openPipelineCount : 0) +
+    (includesHardware && hardwareSnap ? hardwareSnap.openPipelineCount : 0) +
+    (includesFood && foodSnap ? foodSnap.openPipelineCount : 0);
 
   // Monthly revenue over time merges dated completed sales from connected live feeds.
   const monthlyMap = new Map<string, ToyotaMonthlyPoint>();
@@ -247,6 +259,7 @@ export function computeCentralDashboardData(input: {
   const maxCatRev = Math.max(1, ...sortedCats.map((c) => c.revenuePhp));
   const categoryMix: CategoryStat[] = sortedCats.map((c, idx) => ({
     category: c.category,
+    unitsCount: c.units,
     unitsLabel:
       c.units > 0
         ? `${c.units.toLocaleString("en-US")} ${c.units === 1 ? "item" : "items"}`
@@ -265,6 +278,8 @@ export function computeCentralDashboardData(input: {
     closedDeals,
     customers,
     avgDealCents,
+    activePipelinePhp,
+    activePipelineCount,
     toyotaCloseRatePct,
     hardwareCloseRatePct,
     foodCloseRatePct,

@@ -337,7 +337,7 @@ export function OrgWorkspaceClient({
         >
           <div className="flex items-center justify-between">
             <h2 className="text-[16px] font-semibold tracking-[-0.01em] text-[#f4f7fb]">
-              {isReadOnlyLive ? "Deal pipeline" : "Sales pipeline"}
+              {isReadOnlyLive && liveMeta ? liveMeta.pipelineTitle : "Sales pipeline"}
             </h2>
             <span className="font-mono text-[11px] text-[#607089]">
               {isReadOnlyLive ? "Live mix" : "Funnel"}
