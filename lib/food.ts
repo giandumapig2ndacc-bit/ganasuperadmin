@@ -30,9 +30,6 @@ const connector = createExternalSupabaseConnector({
 // shortcut: capped at 10,000 rows per table; move daily_stats rollup to an external SQL RPC if exceeding 10k days
 const MAX_PAGES = 10;
 const PAGE_SIZE = 1000;
-const DAILY_STATS_CACHE_TTL_MS = 60_000;
-
-let cachedDailyStats: { rows: HmJsonRow<HmDailyStatData>[]; atMs: number } | null = null;
 
 export const getFoodRealtimeConfig = connector.getRealtimeConfig;
 
@@ -40,29 +37,18 @@ export function pingFoodConnection() {
   return connector.pingTable("hm_daily_stats");
 }
 
-async function fetchDailyStatsCached(client: SupabaseClient) {
-  if (cachedDailyStats && Date.now() - cachedDailyStats.atMs < DAILY_STATS_CACHE_TTL_MS) {
-    return { data: cachedDailyStats.rows, error: null };
-  }
-  const res = await fetchPagedRows<HmJsonRow<HmDailyStatData>>(
-    (from, to) =>
-      client
-        .from("hm_daily_stats")
-        .select("id, data, updated_at")
-        .order("id", { ascending: true })
-        .range(from, to),
-    PAGE_SIZE,
-    MAX_PAGES
-  );
-  if (!res.error && res.data) {
-    cachedDailyStats = { rows: res.data, atMs: Date.now() };
-  }
-  return res;
-}
-
 async function queryFoodTables(client: SupabaseClient) {
   return Promise.all([
-    fetchDailyStatsCached(client),
+    fetchPagedRows<HmJsonRow<HmDailyStatData>>(
+      (from, to) =>
+        client
+          .from("hm_daily_stats")
+          .select("id, data, updated_at")
+          .order("id", { ascending: true })
+          .range(from, to),
+      PAGE_SIZE,
+      MAX_PAGES
+    ),
     fetchPagedRows<HmJsonRow<HmOrderData>>(
       (from, to) =>
         client

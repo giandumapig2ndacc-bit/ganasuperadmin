@@ -167,6 +167,8 @@ export function computeFoodSnapshot(
   const settings = raw.settings?.[0]?.data ?? null;
 
   const norm = (s: string | null | undefined) => (s ?? "").trim().toLowerCase();
+  const orderTimestamp = (row: HmJsonRow<HmOrderData>) =>
+    row.data?.createdAt ?? row.data?.created_at ?? row.data?.date ?? row.updated_at ?? "";
 
   const sortedStats = [...dailyStats].sort((a, b) =>
     (b.data?.d ?? b.id).localeCompare(a.data?.d ?? a.id)
@@ -233,7 +235,7 @@ export function computeFoodSnapshot(
     if (!o) continue;
     const st = norm(o.status);
     const total = Math.max(0, Number(o.total ?? o.amount ?? 0) || 0);
-    const rawDate = o.createdAt ?? o.created_at ?? o.date ?? row.updated_at;
+    const rawDate = orderTimestamp(row) || null;
     const manilaDay = resolveManilaDay(rawDate);
     const alreadyInDailyStats = Boolean(manilaDay && statDates.has(manilaDay));
 
@@ -421,9 +423,7 @@ export function computeFoodSnapshot(
         ];
 
   const orderRecords: OrgRecord[] = [...orders]
-    .sort((a, b) =>
-      (b.data?.createdAt ?? b.updated_at ?? "").localeCompare(a.data?.createdAt ?? a.updated_at ?? "")
-    )
+    .sort((a, b) => orderTimestamp(b).localeCompare(orderTimestamp(a)))
     .slice(0, 6)
     .map((row, idx) => {
       const o = row.data ?? {};
@@ -436,7 +436,7 @@ export function computeFoodSnapshot(
         owner_or_metric: fmtPhp(Number(o.total ?? o.amount ?? 0) || 0),
         status: o.status ? o.status.toUpperCase() : "RECEIVED",
         sort_order: idx,
-        created_at: o.createdAt ?? row.updated_at ?? new Date(nowMs).toISOString(),
+        created_at: orderTimestamp(row) || new Date(nowMs).toISOString(),
       };
     });
 
@@ -511,15 +511,11 @@ export function computeFoodSnapshot(
   );
 
   const orderActivities: ActivityLog[] = [...orders]
-    .sort((a, b) =>
-      (b.data?.createdAt ?? b.updated_at ?? "").localeCompare(
-        a.data?.createdAt ?? a.updated_at ?? ""
-      )
-    )
+    .sort((a, b) => orderTimestamp(b).localeCompare(orderTimestamp(a)))
     .slice(0, 3)
     .map((row) => {
       const o = row.data ?? {};
-      const ts = o.createdAt ?? row.updated_at ?? new Date(nowMs).toISOString();
+      const ts = orderTimestamp(row) || new Date(nowMs).toISOString();
       return {
         id: `food-act-ord-${row.id}`,
         organization_id: foodOrgId,
