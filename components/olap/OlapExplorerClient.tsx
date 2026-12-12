@@ -8,6 +8,7 @@ import { useOlapQuery } from "@/components/olap/useOlapQuery";
 import { DoubleBezel } from "@/components/ui/DoubleBezel";
 import { PillButton } from "@/components/ui/PillButton";
 import { useToast } from "@/components/ui/ToastProvider";
+import { formatRevenueCompact } from "@/lib/live-format";
 import {
   aoaToCsv,
   aoaToExcelXml,
@@ -520,13 +521,13 @@ export function OlapExplorerClient({
           featured
           delayMs={50}
           label="Completed revenue"
-          value={formatOlapMeasure("completed_revenue_php", Number(totals?.completed_revenue_php ?? 0))}
+          value={formatRevenueCompact(Number(totals?.completed_revenue_php ?? 0))}
           detail={
             lastGrowthPct !== null
-              ? `${lastGrowthPct >= 0 ? "+" : ""}${lastGrowthPct}% ${config.compare} latest period`
+              ? `${formatOlapMeasure("completed_revenue_php", Number(totals?.completed_revenue_php ?? 0))} · ${lastGrowthPct >= 0 ? "+" : ""}${lastGrowthPct}% ${config.compare}`
               : activeFilterEntries.length > 0
-              ? `Filtered slice (${activeFilterEntries.length} active)`
-              : "All 3 live subsidiaries"
+              ? `${formatOlapMeasure("completed_revenue_php", Number(totals?.completed_revenue_php ?? 0))} · ${activeFilterEntries.length} filter${activeFilterEntries.length === 1 ? "" : "s"}`
+              : `${formatOlapMeasure("completed_revenue_php", Number(totals?.completed_revenue_php ?? 0))} total`
           }
           icon="peso-sign"
         />
@@ -671,7 +672,7 @@ export function OlapExplorerClient({
                 </div>
 
                 {/* Compact Grouped Dimension Picker */}
-                <div className="mt-1 flex max-h-[145px] flex-col gap-2 overflow-y-auto border-t border-white/[0.06] pt-2 pr-1">
+                <div className="mt-1 flex max-h-[145px] flex-col gap-2 overflow-y-auto border-t border-white/[0.06] pt-2 pr-1 [scrollbar-color:rgba(255,255,255,0.14)_transparent] [scrollbar-width:thin]">
                   {DIM_GROUPS.map((grp) => {
                     const list =
                       axisPicker === "col_dims"
@@ -743,20 +744,24 @@ export function OlapExplorerClient({
               {/* Analytics Controls */}
               <div className="mt-auto grid grid-cols-2 gap-2 border-t border-white/[0.06] pt-3">
                 <select
+                  id="olap-compare-mode"
+                  name="olap_compare_mode"
                   aria-label="Period comparison"
                   value={config.compare ?? ""}
                   onChange={(e) =>
                     setConfig((prev) => ({ ...prev, compare: e.target.value as OlapCompareMode }))
                   }
-                  className="h-[34px] cursor-pointer rounded-full bg-[#060c18] px-3 text-[11.5px] text-[#f4f7fb] ring-1 ring-white/[0.1] focus:ring-[#f5a524]/50 focus:outline-none"
+                  className="h-[34px] min-w-0 cursor-pointer rounded-full bg-[#060c18] px-2.5 text-[11px] text-[#f4f7fb] ring-1 ring-white/[0.1] [color-scheme:dark] focus:ring-[#f5a524]/50 focus:outline-none"
                 >
-                  <option value="">Compare: None</option>
+                  <option value="">Compare: Off</option>
                   <option value="MoM">Compare: MoM %</option>
                   <option value="QoQ">Compare: QoQ %</option>
                   <option value="YoY">Compare: YoY %</option>
                 </select>
 
                 <select
+                  id="olap-top-n"
+                  name="olap_top_n"
                   aria-label="Top or bottom rows"
                   value={config.top_n ?? ""}
                   onChange={(e) =>
@@ -765,9 +770,9 @@ export function OlapExplorerClient({
                       top_n: e.target.value ? Number(e.target.value) : null,
                     }))
                   }
-                  className="h-[34px] cursor-pointer rounded-full bg-[#060c18] px-3 text-[11.5px] text-[#f4f7fb] ring-1 ring-white/[0.1] focus:ring-[#f5a524]/50 focus:outline-none"
+                  className="h-[34px] min-w-0 cursor-pointer rounded-full bg-[#060c18] px-2.5 text-[11px] text-[#f4f7fb] ring-1 ring-white/[0.1] [color-scheme:dark] focus:ring-[#f5a524]/50 focus:outline-none"
                 >
-                  <option value="">Limit: All rows</option>
+                  <option value="">Limit: All</option>
                   <option value="5">Top 5</option>
                   <option value="10">Top 10</option>
                   <option value="20">Top 20</option>
@@ -814,6 +819,8 @@ export function OlapExplorerClient({
                     From date
                   </span>
                   <input
+                    id="olap-date-from"
+                    name="olap_date_from"
                     type="date"
                     aria-label="Filter from date"
                     value={config.filters.date_from ?? ""}
@@ -823,7 +830,7 @@ export function OlapExplorerClient({
                         filters: { ...prev.filters, date_from: e.target.value || undefined },
                       }))
                     }
-                    className="h-[34px] rounded-[12px] bg-[#060c18] px-2.5 font-mono text-[11px] text-[#f4f7fb] ring-1 ring-white/[0.1] focus:ring-[#f5a524]/50 focus:outline-none"
+                    className="h-[34px] rounded-[12px] bg-[#060c18] px-2.5 font-mono text-[11px] text-[#f4f7fb] ring-1 ring-white/[0.1] [color-scheme:dark] focus:ring-[#f5a524]/50 focus:outline-none"
                   />
                 </label>
                 <label className="flex flex-col gap-1">
@@ -831,6 +838,8 @@ export function OlapExplorerClient({
                     To date
                   </span>
                   <input
+                    id="olap-date-to"
+                    name="olap_date_to"
                     type="date"
                     aria-label="Filter to date"
                     value={config.filters.date_to ?? ""}
@@ -840,7 +849,7 @@ export function OlapExplorerClient({
                         filters: { ...prev.filters, date_to: e.target.value || undefined },
                       }))
                     }
-                    className="h-[34px] rounded-[12px] bg-[#060c18] px-2.5 font-mono text-[11px] text-[#f4f7fb] ring-1 ring-white/[0.1] focus:ring-[#f5a524]/50 focus:outline-none"
+                    className="h-[34px] rounded-[12px] bg-[#060c18] px-2.5 font-mono text-[11px] text-[#f4f7fb] ring-1 ring-white/[0.1] [color-scheme:dark] focus:ring-[#f5a524]/50 focus:outline-none"
                   />
                 </label>
               </div>
@@ -867,7 +876,7 @@ export function OlapExplorerClient({
                 })}
               </div>
 
-              <div className="flex max-h-[175px] flex-1 flex-wrap content-start gap-1.5 overflow-y-auto rounded-[14px] bg-[#060c18] p-3 ring-1 ring-white/[0.06]">
+              <div className="flex max-h-[175px] flex-1 flex-wrap content-start gap-1.5 overflow-y-auto rounded-[14px] bg-[#060c18] p-3 ring-1 ring-white/[0.06] [scrollbar-color:rgba(255,255,255,0.14)_transparent] [scrollbar-width:thin]">
                 {visibleFacetValues.length === 0 ? (
                   <p className="text-[11.5px] text-[#607089]">No facet values available.</p>
                 ) : (
@@ -908,6 +917,8 @@ export function OlapExplorerClient({
             <div className="flex flex-1 flex-col gap-3">
               <form onSubmit={handleSaveView} className="flex gap-2">
                 <input
+                  id="olap-saved-view-name"
+                  name="olap_saved_view_name"
                   value={viewName}
                   onChange={(e) => setViewName(e.target.value)}
                   maxLength={80}
@@ -924,7 +935,7 @@ export function OlapExplorerClient({
                 </button>
               </form>
 
-              <div className="flex max-h-[250px] flex-1 flex-col gap-1.5 overflow-y-auto pr-0.5">
+              <div className="flex max-h-[250px] flex-1 flex-col gap-1.5 overflow-y-auto pr-0.5 [scrollbar-color:rgba(255,255,255,0.14)_transparent] [scrollbar-width:thin]">
                 {savedViews.length === 0 ? (
                   <p className="rounded-[14px] bg-[#060c18] p-4 text-[12px] leading-relaxed text-[#607089] ring-1 ring-white/[0.06]">
                     No saved presets yet. Arrange rows, columns, and filters, then save a view for
@@ -1057,7 +1068,7 @@ export function OlapExplorerClient({
           )}
         </div>
 
-        <div className="max-h-[560px] overflow-auto rounded-[16px] bg-[#060c18] ring-1 ring-white/[0.07] shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
+        <div className="max-h-[560px] overflow-auto rounded-[16px] bg-[#060c18] ring-1 ring-white/[0.07] shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] [scrollbar-color:rgba(255,255,255,0.14)_transparent] [scrollbar-width:thin]">
           {!matrix || (matrix.rows.length === 0 && !matrix.grandTotalRow) ? (
             <p className="px-4 py-14 text-center text-[13px] text-[#607089]">
               No rows match your current slice &amp; dice filters.

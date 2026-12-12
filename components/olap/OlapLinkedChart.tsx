@@ -111,11 +111,13 @@ export function OlapLinkedChart({
   const seriesKeys = isCrossTab ? matrix.colKeys.slice(0, 6) : [matrix.primaryMeasure];
 
   const chartData = detailRows.map((row) => {
-    const label = row.labels.filter(Boolean).join(" · ") || "All";
+    const cleanLabels = row.labels.filter(Boolean);
+    const fullName = cleanLabels.join(" · ") || "All";
+    const axisLabel = cleanLabels.length > 1 ? cleanLabels[cleanLabels.length - 1] : fullName;
     const point: Record<string, string | number> = {
-      name: label.length > 20 ? `${label.slice(0, 19)}…` : label,
-      fullName: label,
-      rawLabel: row.labels[0] ?? label,
+      name: axisLabel.length > 16 ? `${axisLabel.slice(0, 15)}…` : axisLabel,
+      fullName,
+      rawLabel: row.labels[0] ?? fullName,
     };
     if (isCrossTab) {
       for (const ck of seriesKeys) {
@@ -168,7 +170,12 @@ export function OlapLinkedChart({
             </span>
             {canDrill && drillTargetLabel && (
               <span className="rounded-full bg-white/[0.04] px-2.5 py-0.5 text-[10.5px] text-[#91a0b7] ring-1 ring-white/[0.07]">
-                Click bar to drill → {drillTargetLabel}
+                {chartType === "line"
+                  ? "Click point to drill"
+                  : chartType === "pie"
+                  ? "Click slice to drill"
+                  : "Click bar to drill"}{" "}
+                → {drillTargetLabel}
               </span>
             )}
           </div>
