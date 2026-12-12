@@ -66,10 +66,12 @@ export async function resolveFastSnapshot(opts: {
   maxFreshMs?: number;
 }): Promise<ToyotaLiveResult> {
   const mem = opts.getMemoryCached(opts.maxFreshMs ?? 15_000);
-  if (mem) return mem;
+  if (mem?.connected) return mem;
 
   const dbHit = opts.dbCache.get(opts.slug);
   if (dbHit) return dbHit;
+
+  if (mem) return mem;
 
   // First-ever cold boot with an empty cache: fetch live (bounded by 5s timeout) and persist.
   const fresh = await opts.fetchFresh(opts.orgId);

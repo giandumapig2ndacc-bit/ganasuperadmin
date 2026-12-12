@@ -37,11 +37,19 @@ export async function authorizeSuperAdminLiveAccess(
 }
 
 const EXTERNAL_FETCH_TIMEOUT_MS = 5_000;
+const FAILURE_COOLDOWN_MS = 15_000;
 
 function fetchWithTimeout(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
-  const timeout = AbortSignal.timeout(EXTERNAL_FETCH_TIMEOUT_MS);
-  const signal = init?.signal ? AbortSignal.any([init.signal, timeout]) : timeout;
-  return fetch(input, { ...init, signal });
+  const controller = new AbortController();
+  const timer = setTimeout(
+    () => controller.abort(new DOMException("Upstream request timed out after 5s", "AbortError")),
+    EXTERNAL_FETCH_TIMEOUT_MS
+  );
+  // AbortError (not TimeoutError) ensures @supabase/postgrest-js does not retry 3x with backoff.
+  const signal = init?.signal
+    ? AbortSignal.any([init.signal, controller.signal])
+    : controller.signal;
+  return fetch(input, { ...init, signal }).finally(() => clearTimeout(timer));
 }
 
 export function createExternalSupabaseConnector(cfg: ExternalConnectorConfig) {
@@ -51,6 +59,7 @@ export function createExternalSupabaseConnector(cfg: ExternalConnectorConfig) {
     { accessToken: string; expiresAtMs: number } | { error: string }
   > | null = null;
   let latestSnapshotCache: { result: ToyotaLiveResult; atMs: number } | null = null;
+  let latestFailureCache: { result: ToyotaLiveResult; atMs: number } | null = null;
   let inFlightRun: Promise<ToyotaLiveResult> | null = null;
 
   const getAdminUrl = () => process.env[cfg.adminUrlEnvKey]?.trim() || cfg.defaultAdminUrl;
@@ -191,14 +200,23 @@ export function createExternalSupabaseConnector(cfg: ExternalConnectorConfig) {
   }
 
   function getAnyCachedSnapshot(maxFreshMs = 15_000): ToyotaLiveResult | null {
-    if (!latestSnapshotCache || !latestSnapshotCache.result.connected) return null;
-    const isStale = Date.now() - latestSnapshotCache.atMs >= maxFreshMs;
-    return { ...latestSnapshotCache.result, stale: isStale };
+    if (latestSnapshotCache?.result.connected) {
+      const isStale = Date.now() - latestSnapshotCache.atMs >= maxFreshMs;
+      return { ...latestSnapshotCache.result, stale: isStale };
+    }
+    // Brief cooldown after an upstream timeout/error so repeat SSR navigations do not stall back-to-back.
+    if (latestFailureCache && Date.now() - latestFailureCache.atMs < FAILURE_COOLDOWN_MS) {
+      return { ...latestFailureCache.result, stale: true };
+    }
+    return null;
   }
 
   function setCachedSnapshot(result: ToyotaLiveResult) {
     if (result.connected) {
       latestSnapshotCache = { result: { ...result, stale: false }, atMs: Date.now() };
+      latestFailureCache = null;
+    } else {
+      latestFailureCache = { result, atMs: Date.now() };
     }
   }
 
@@ -214,7 +232,9 @@ export function createExternalSupabaseConnector(cfg: ExternalConnectorConfig) {
 
       const { client, error } = await getClient();
       if (!client) {
-        return { connected: false, fetchedAt, adminUrl, error, snapshot: null };
+        const fail: ToyotaLiveResult = { connected: false, fetchedAt, adminUrl, error, snapshot: null };
+        setCachedSnapshot(fail);
+        return fail;
       }
 
       try {
@@ -234,13 +254,15 @@ export function createExternalSupabaseConnector(cfg: ExternalConnectorConfig) {
 
         const queryErr = results.find((r) => r.error)?.error;
         if (queryErr) {
-          return {
+          const fail: ToyotaLiveResult = {
             connected: false,
             fetchedAt,
             adminUrl,
             error: queryErr.message,
             snapshot: null,
           };
+          setCachedSnapshot(fail);
+          return fail;
         }
 
         const okResult: ToyotaLiveResult = {
@@ -253,13 +275,15 @@ export function createExternalSupabaseConnector(cfg: ExternalConnectorConfig) {
         setCachedSnapshot(okResult);
         return okResult;
       } catch (err) {
-        return {
+        const fail: ToyotaLiveResult = {
           connected: false,
           fetchedAt,
           adminUrl,
           error: err instanceof Error ? err.message : `Failed to connect to ${cfg.label} Supabase.`,
           snapshot: null,
         };
+        setCachedSnapshot(fail);
+        return fail;
       }
     })().finally(() => {
       inFlightRun = null;
