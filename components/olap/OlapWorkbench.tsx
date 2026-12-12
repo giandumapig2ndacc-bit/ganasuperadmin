@@ -3,7 +3,7 @@
 import { useState, type Dispatch, type FormEvent, type SetStateAction } from "react";
 import { DoubleBezel } from "@/components/ui/DoubleBezel";
 import {
-  OLAP_DIMENSIONS,
+  getOlapDimLabel,
   OLAP_MEASURES,
   type OlapCompareMode,
   type OlapDimId,
@@ -48,10 +48,6 @@ const DIM_GROUPS: { label: string; dims: OlapDimId[] }[] = [
 ];
 
 const STANDARD_TOP_N = [5, 10, 20, -5];
-
-function dimLabel(id: OlapDimId) {
-  return OLAP_DIMENSIONS.find((d) => d.id === id)?.label ?? id;
-}
 
 interface OlapWorkbenchProps {
   config: OlapQueryConfig;
@@ -173,7 +169,7 @@ export function OlapWorkbench({
                   onClick={() => onToggleAxisDim("row_dims", id)}
                   className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-[#2e200f] px-2.5 py-0.5 text-[11px] font-medium text-[#f5a524] ring-1 ring-[#f5a524]/35"
                 >
-                  <span>{dimLabel(id)}</span>
+                  <span>{getOlapDimLabel(id)}</span>
                   {config.row_dims.length > 1 && <span className="text-[9px] opacity-70">✕</span>}
                 </button>
               ))}
@@ -184,7 +180,7 @@ export function OlapWorkbench({
                   onClick={() => onToggleAxisDim("col_dims", id)}
                   className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-[#0f2f25] px-2.5 py-0.5 text-[11px] font-medium text-[#32d583] ring-1 ring-[#32d583]/35"
                 >
-                  <span>{dimLabel(id)}</span>
+                  <span>{getOlapDimLabel(id)}</span>
                   <span className="text-[9px] opacity-70">✕</span>
                 </button>
               ))}
@@ -218,7 +214,7 @@ export function OlapWorkbench({
                                 : "bg-white/[0.025] text-[#91a0b7] ring-white/[0.07] hover:text-[#f4f7fb]"
                             }`}
                           >
-                            {dimLabel(id)}
+                            {getOlapDimLabel(id)}
                           </button>
                         );
                       })}

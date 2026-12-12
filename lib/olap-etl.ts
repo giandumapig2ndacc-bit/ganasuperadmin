@@ -692,6 +692,10 @@ export interface PivotMatrix {
   maxCell: number;
 }
 
+export function getOlapDimLabel(id: OlapDimId): string {
+  return OLAP_DIMENSIONS.find((d) => d.id === id)?.label ?? id;
+}
+
 export function formatOlapMeasure(measureId: OlapMeasureId, value: number | null | undefined): string {
   if (value === null || value === undefined || !Number.isFinite(Number(value))) return "—";
   const meta = OLAP_MEASURES.find((m) => m.id === measureId);
@@ -812,12 +816,11 @@ export function buildPivotMatrix(result: OlapQueryResult): PivotMatrix {
 }
 
 export function pivotMatrixToAoa(matrix: PivotMatrix): (string | number)[][] {
-  const dimLabel = (id: OlapDimId) => OLAP_DIMENSIONS.find((d) => d.id === id)?.label ?? id;
   const measureLabel = (id: OlapMeasureId) => OLAP_MEASURES.find((m) => m.id === id)?.label ?? id;
 
   const isCrossTab = matrix.colKeys.length > 0;
   const headers: string[] = [
-    ...matrix.rowDims.map(dimLabel),
+    ...matrix.rowDims.map(getOlapDimLabel),
     ...(isCrossTab
       ? [...matrix.colKeys, `Total (${measureLabel(matrix.primaryMeasure)})`, "% of Total"]
       : [...matrix.measures.map(measureLabel), "% of Total", "Running Total", "Growth %"]),

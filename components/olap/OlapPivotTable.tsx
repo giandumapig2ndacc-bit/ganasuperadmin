@@ -3,16 +3,11 @@
 import { DoubleBezel } from "@/components/ui/DoubleBezel";
 import {
   formatOlapMeasure,
-  OLAP_DIMENSIONS,
+  getOlapDimLabel,
   OLAP_MEASURES,
   type OlapCompareMode,
-  type OlapDimId,
   type PivotMatrix,
 } from "@/lib/olap-etl";
-
-function dimLabel(id: OlapDimId) {
-  return OLAP_DIMENSIONS.find((d) => d.id === id)?.label ?? id;
-}
 
 interface OlapPivotTableProps {
   matrix: PivotMatrix | null;
@@ -102,7 +97,7 @@ export function OlapPivotTable({
                         : ""
                     }`}
                   >
-                    {dimLabel(dim)}
+                    {getOlapDimLabel(dim)}
                   </th>
                 ))}
                 {matrix.colKeys.length > 0 ? (

@@ -15,6 +15,7 @@ import {
   aoaToExcelXml,
   buildPivotMatrix,
   formatOlapMeasure,
+  getOlapDimLabel,
   OLAP_DIMENSIONS,
   pivotMatrixToAoa,
   type OlapDimId,
@@ -89,10 +90,6 @@ const QUICK_PRESETS: { label: string; config: OlapQueryConfig }[] = [
     },
   },
 ];
-
-function dimLabel(id: OlapDimId) {
-  return OLAP_DIMENSIONS.find((d) => d.id === id)?.label ?? id;
-}
 
 export function OlapExplorerClient({
   initialConfig,
@@ -197,10 +194,17 @@ export function OlapExplorerClient({
   }
 
   function toggleFilterValue(dim: OlapDimId, val: string) {
+    const existing = config.filters[dim];
+    const arr = Array.isArray(existing) ? existing : existing ? [existing] : [];
+    const next = arr.includes(val) ? arr.filter((x) => x !== val) : [...arr, val];
+    if (next.length === 0) {
+      const drillIdx = drillPath.findIndex((s) => s.dim === dim);
+      if (drillIdx >= 0) {
+        handleRollUpTo(drillIdx - 1);
+        return;
+      }
+    }
     setConfig((prev) => {
-      const existing = prev.filters[dim];
-      const arr = Array.isArray(existing) ? existing : existing ? [existing] : [];
-      const next = arr.includes(val) ? arr.filter((x) => x !== val) : [...arr, val];
       const nextFilters = { ...prev.filters };
       if (next.length === 0) delete nextFilters[dim];
       else nextFilters[dim] = next;
@@ -356,8 +360,8 @@ export function OlapExplorerClient({
 
   const isEmptyCube = !lastRun || (lastRun.fact_rows === 0 && (result?.rows?.length ?? 0) <= 1);
   const activeAxisLabel = [
-    config.row_dims.map(dimLabel).join(" › "),
-    config.col_dims.length > 0 ? `× ${config.col_dims.map(dimLabel).join(" · ")}` : null,
+    config.row_dims.map(getOlapDimLabel).join(" › "),
+    config.col_dims.length > 0 ? `× ${config.col_dims.map(getOlapDimLabel).join(" · ")}` : null,
   ]
     .filter(Boolean)
     .join(" ");

@@ -221,7 +221,9 @@ export function OlapLinkedChart({
                 data={chartData}
                 margin={{ top: 14, right: 18, left: 4, bottom: 10 }}
                 onClick={(state) => {
-                  const idx = Number(state?.activeTooltipIndex);
+                  const rawIdx = state?.activeTooltipIndex;
+                  if (rawIdx == null || rawIdx === "") return;
+                  const idx = Number(rawIdx);
                   if (Number.isInteger(idx) && chartData[idx]) {
                     handlePointClick(chartData[idx] as { rawLabel?: string });
                   }
