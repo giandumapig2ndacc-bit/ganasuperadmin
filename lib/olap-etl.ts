@@ -204,7 +204,7 @@ function allocateIntegersByWeight(total: number, weights: number[]): number[] {
 
   const exact = weights.map((w) => (Math.max(0, w) / sum) * cleanTotal);
   const floors = exact.map((v) => Math.floor(v));
-  let remainder = cleanTotal - floors.reduce((s, v) => s + v, 0);
+  const remainder = cleanTotal - floors.reduce((s, v) => s + v, 0);
   const order = exact
     .map((v, idx) => ({ idx, frac: v - floors[idx] }))
     .sort((a, b) => b.frac - a.frac);
