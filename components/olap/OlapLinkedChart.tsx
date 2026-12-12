@@ -217,7 +217,17 @@ export function OlapLinkedChart({
         <div className="relative min-h-[320px] flex-1 rounded-[16px] bg-[#060c18] p-4 ring-1 ring-white/[0.06] shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
           <ResponsiveContainer width="100%" height={320}>
             {chartType === "line" ? (
-              <LineChart data={chartData} margin={{ top: 14, right: 18, left: 4, bottom: 10 }}>
+              <LineChart
+                data={chartData}
+                margin={{ top: 14, right: 18, left: 4, bottom: 10 }}
+                onClick={(state) => {
+                  const idx = Number(state?.activeTooltipIndex);
+                  if (Number.isInteger(idx) && chartData[idx]) {
+                    handlePointClick(chartData[idx] as { rawLabel?: string });
+                  }
+                }}
+                className={canDrill ? "cursor-pointer" : undefined}
+              >
                 <CartesianGrid vertical={false} stroke="rgba(255,255,255,0.05)" strokeDasharray="3 4" />
                 <XAxis
                   dataKey="name"
@@ -255,6 +265,7 @@ export function OlapLinkedChart({
                 <Pie
                   data={chartData.map((d) => ({
                     name: d.name,
+                    fullName: d.fullName,
                     rawLabel: d.rawLabel,
                     value: isCrossTab
                       ? seriesKeys.reduce((s, k) => s + Number(d[k] ?? 0), 0)

@@ -1,4 +1,4 @@
-import { fmtPhp } from "./live-format.ts";
+export { formatPhp } from "./live-format.ts";
 
 export type IconKey = "factory" | "wrench" | "car" | "building";
 
@@ -98,4 +98,3 @@ export function formatRevenueCompact(cents: number): string {
   return `₱${Math.round(pesos).toLocaleString("en-US")}`;
 }
 
-export const formatPhp = fmtPhp;

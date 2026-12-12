@@ -1,4 +1,4 @@
-import { fmtPhp, fmtRelativeAge, fmtShortDate, resolveYearMonth } from "./live-format.ts";
+import { formatPhp, fmtRelativeAge, fmtShortDate, resolveYearMonth } from "./live-format.ts";
 import type { ActivityLog, OrgKpi, OrgRecord, OrgSummaryPanel, PipelineStage, Product } from "@/lib/types";
 
 export interface ToyotaVehicleRow {
@@ -289,13 +289,13 @@ export function computeToyotaSnapshot(
   const kpis: OrgKpi[] = [
     {
       label: "Completed revenue",
-      value: fmtPhp(completedRevenue),
+      value: formatPhp(completedRevenue),
       detail: `${closedDealsCount} completed transactions`,
       icon: "boxes",
     },
     {
       label: "Avg deal value",
-      value: fmtPhp(avgDealValue),
+      value: formatPhp(avgDealValue),
       detail: `${closeRatePct}% close rate across ${totalSalesCount} deals`,
       icon: "gauge",
     },
@@ -324,7 +324,7 @@ export function computeToyotaSnapshot(
       count: completedSales.length,
       color: "#32d583",
       sort_order: 1,
-      detail: `${sharePct(completedSales.length)}% · ${fmtPhp(completedRevenue)}`,
+      detail: `${sharePct(completedSales.length)}% · ${formatPhp(completedRevenue)}`,
     },
     {
       id: "toyota-stage-processing",
@@ -333,7 +333,7 @@ export function computeToyotaSnapshot(
       count: processingSales.length,
       color: "#60a5fa",
       sort_order: 2,
-      detail: `${sharePct(processingSales.length)}% · ${fmtPhp(processingRevenue)}`,
+      detail: `${sharePct(processingSales.length)}% · ${formatPhp(processingRevenue)}`,
     },
     {
       id: "toyota-stage-pending",
@@ -342,7 +342,7 @@ export function computeToyotaSnapshot(
       count: pendingSales.length,
       color: "#f5a524",
       sort_order: 3,
-      detail: `${sharePct(pendingSales.length)}% · ${fmtPhp(pendingRevenue)}`,
+      detail: `${sharePct(pendingSales.length)}% · ${formatPhp(pendingRevenue)}`,
     },
     {
       id: "toyota-stage-cancelled",
@@ -351,7 +351,7 @@ export function computeToyotaSnapshot(
       count: cancelledSales.length,
       color: "#91a0b7",
       sort_order: 4,
-      detail: `${sharePct(cancelledSales.length)}% · ${fmtPhp(cancelledRevenue)}`,
+      detail: `${sharePct(cancelledSales.length)}% · ${formatPhp(cancelledRevenue)}`,
     },
   ];
 
@@ -361,7 +361,7 @@ export function computeToyotaSnapshot(
     reference_code: s.reference ?? `SALE-${idx + 1}`,
     customer_name: s.customer_name ?? "Customer",
     item_label: s.vehicle_name ?? "Vehicle",
-    owner_or_metric: fmtPhp(Number(s.amount ?? 0) || 0),
+    owner_or_metric: formatPhp(Number(s.amount ?? 0) || 0),
     status: s.status ?? "Pending",
     sort_order: idx,
     created_at: s.sale_date ?? new Date(nowMs).toISOString(),
@@ -400,7 +400,7 @@ export function computeToyotaSnapshot(
       organization_id: toyotaOrgId,
       name: v.year ? `Toyota ${v.model} ${v.year}` : `Toyota ${v.model}`,
       category: v.category ?? "Vehicle",
-      unit_price_label: fmtPhp(Number(v.price ?? 0) || 0),
+      unit_price_label: formatPhp(Number(v.price ?? 0) || 0),
       availability: availabilityLabel,
       updated_label: fmtShortDate(v.updated_at),
       created_at: v.updated_at ?? new Date(nowMs).toISOString(),
@@ -490,7 +490,7 @@ export function computeToyotaSnapshot(
     },
     {
       title: "Customers & service queue",
-      body: `${customers.length} customers (${activeCustomers} active, ${newCustomers} new, ${followUpCustomers} follow-up) • Open pipeline ${fmtPhp(openPipelineAmount)} (${openPipelineCount} active) • ${inquiries.length} inquiries (${completedInquiries} completed).`,
+      body: `${customers.length} customers (${activeCustomers} active, ${newCustomers} new, ${followUpCustomers} follow-up) • Open pipeline ${formatPhp(openPipelineAmount)} (${openPipelineCount} active) • ${inquiries.length} inquiries (${completedInquiries} completed).`,
     },
   ];
 

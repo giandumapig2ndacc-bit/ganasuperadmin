@@ -131,7 +131,7 @@ create table if not exists public.sa_olap_saved_views (
 );
 
 -- ============================================================================
--- 2. Denormalized Star-Join View & Materialized Rollup Views
+-- 2. Denormalized Star-Join View
 -- ============================================================================
 
 create or replace view public.sa_etl_sales_cube_view
@@ -177,46 +177,6 @@ join public.sa_etl_dim_customer c on c.customer_id = f.customer_id
 join public.sa_etl_dim_channel ch on ch.channel_id = f.channel_id
 join public.sa_etl_dim_status st on st.status_id = f.status_id;
 
-create materialized view if not exists public.sa_etl_mv_month_org_category as
-select
-  month,
-  org_slug,
-  org_name,
-  category,
-  status_group,
-  coalesce(sum(revenue_php), 0)::numeric(14,2) as revenue_php,
-  coalesce(sum(completed_revenue_php), 0)::numeric(14,2) as completed_revenue_php,
-  coalesce(sum(quantity), 0)::numeric(14,2) as quantity,
-  (
-    count(distinct case when source_grain = 'line_item' then source_order_key end)
-    + coalesce(sum(case when source_grain = 'daily_rollup' then order_count_weight else 0 end), 0)
-  )::bigint as order_count
-from public.sa_etl_sales_cube_view
-group by month, org_slug, org_name, category, status_group;
-
-create unique index if not exists idx_sa_etl_mv_month_org_cat_pk
-  on public.sa_etl_mv_month_org_category (month, org_slug, category, status_group);
-
-create materialized view if not exists public.sa_etl_mv_month_channel as
-select
-  month,
-  org_slug,
-  org_name,
-  channel,
-  payment_method,
-  coalesce(sum(revenue_php), 0)::numeric(14,2) as revenue_php,
-  coalesce(sum(completed_revenue_php), 0)::numeric(14,2) as completed_revenue_php,
-  coalesce(sum(quantity), 0)::numeric(14,2) as quantity,
-  (
-    count(distinct case when source_grain = 'line_item' then source_order_key end)
-    + coalesce(sum(case when source_grain = 'daily_rollup' then order_count_weight else 0 end), 0)
-  )::bigint as order_count
-from public.sa_etl_sales_cube_view
-group by month, org_slug, org_name, channel, payment_method;
-
-create unique index if not exists idx_sa_etl_mv_month_channel_pk
-  on public.sa_etl_mv_month_channel (month, org_slug, channel, payment_method);
-
 -- ============================================================================
 -- 3. Row-Level Security (Super Admin Only)
 -- ============================================================================
@@ -252,8 +212,6 @@ end $$;
 
 revoke all on public.sa_etl_sales_cube_view from anon, authenticated;
 grant select on public.sa_etl_sales_cube_view to authenticated;
-revoke all on public.sa_etl_mv_month_org_category from anon, authenticated;
-revoke all on public.sa_etl_mv_month_channel from anon, authenticated;
 
 -- ============================================================================
 -- 4. Atomic Per-Org Staging Replacement & Idempotent Cube Refresh ETL
@@ -505,10 +463,6 @@ begin
 
   get diagnostics v_fact_rows = row_count;
 
-  -- 3. Refresh materialized aggregate rollups
-  refresh materialized view public.sa_etl_mv_month_org_category;
-  refresh materialized view public.sa_etl_mv_month_channel;
-
   insert into public.sa_etl_refresh_runs (refreshed_at, fact_rows, subsidiary_status, duration_ms)
   values (v_refreshed_at, v_fact_rows, coalesce(p_subsidiary_status, '{}'::jsonb), greatest(0, coalesce(p_duration_ms, 0)));
 
@@ -730,7 +684,7 @@ begin
     end if;
   end if;
 
-  -- Materialized views stay internal/revoked (Postgres MVs do not support RLS); query the RLS-enforced cube view.
+  -- Query the RLS-enforced star-join cube view directly.
   if top_n is not null and top_n <> 0 then
     v_top_limit := abs(top_n);
     v_order_dir := case when top_n < 0 then 'asc' else 'desc' end;
@@ -765,13 +719,12 @@ begin
       $q$
       with base as (
         select %s, 0 as _gmask, true as is_grand_total, false as is_subtotal
-        from %s
+        from public.sa_etl_sales_cube_view
         where %s
       )
       select coalesce(jsonb_agg(to_jsonb(base)), '[]'::jsonb) from base
       $q$,
       v_select_measures,
-      v_source_rel,
       array_to_string(v_where_clauses, ' and ')
     );
   else
@@ -784,7 +737,7 @@ begin
           %s as _gmask,
           (%s = %s) as is_grand_total,
           (%s > 0 and %s < %s) as is_subtotal
-        from %s
+        from public.sa_etl_sales_cube_view
         where %s
         %s
       ),
@@ -858,7 +811,6 @@ begin
       v_grouping_bits,
       v_grouping_bits,
       (power(2, array_length(v_all_dims, 1))::int - 1),
-      v_source_rel,
       array_to_string(v_where_clauses, ' and '),
       v_group_expr,
       v_primary_measure,

@@ -1,12 +1,24 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type {
   OlapQueryConfig,
   OlapQueryResult,
   OlapRefreshRun,
   OlapSubsidiarySyncEntry,
 } from "@/lib/olap-etl";
+
+function pickServerPayload(cfg: OlapQueryConfig) {
+  return {
+    measures: cfg.measures,
+    row_dims: cfg.row_dims,
+    col_dims: cfg.col_dims,
+    filters: cfg.filters,
+    mode: cfg.mode,
+    top_n: cfg.top_n,
+    compare: cfg.compare,
+  };
+}
 
 export function useOlapQuery(
   initialConfig: OlapQueryConfig,
@@ -23,49 +35,62 @@ export function useOlapQuery(
   const abortRef = useRef<AbortController | null>(null);
   const seqRef = useRef(0);
   const skipFirstRef = useRef(Boolean(initialResult));
+  const latestPayloadRef = useRef(pickServerPayload(initialConfig));
 
-  const runQuery = useCallback(async (cfg: OlapQueryConfig, includeFacets = false) => {
-    abortRef.current?.abort();
-    const controller = new AbortController();
-    abortRef.current = controller;
-    const reqId = ++seqRef.current;
+  // Only server-side query fields trigger /api/olap/query; chartType and heatmap stay client-only.
+  const { measures, row_dims, col_dims, filters, mode, top_n, compare } = config;
+  const serverQueryKey = useMemo(
+    () => JSON.stringify({ measures, row_dims, col_dims, filters, mode, top_n, compare }),
+    [measures, row_dims, col_dims, filters, mode, top_n, compare]
+  );
 
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await fetch("/api/olap/query", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...cfg, include_facets: includeFacets }),
-        signal: controller.signal,
-      });
-      if (reqId !== seqRef.current) return;
-      const body = await res.json();
-      if (!res.ok) {
-        setError(body?.error ?? `OLAP query failed (${res.status})`);
-        return;
+  const runQuery = useCallback(
+    async (payload: ReturnType<typeof pickServerPayload>, includeFacets = false) => {
+      abortRef.current?.abort();
+      const controller = new AbortController();
+      abortRef.current = controller;
+      const reqId = ++seqRef.current;
+
+      setLoading(true);
+      setError(null);
+      try {
+        const res = await fetch("/api/olap/query", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ...payload, include_facets: includeFacets }),
+          signal: controller.signal,
+        });
+        if (reqId !== seqRef.current) return;
+        const body = await res.json();
+        if (!res.ok) {
+          setError(body?.error ?? `OLAP query failed (${res.status})`);
+          return;
+        }
+        const typed = body as OlapQueryResult;
+        if (typed.facets) setFacets(typed.facets);
+        setResult(typed);
+      } catch (err) {
+        if ((err as { name?: string })?.name === "AbortError") return;
+        setError("Network error while querying sales cube.");
+      } finally {
+        if (reqId === seqRef.current) setLoading(false);
       }
-      const typed = body as OlapQueryResult;
-      if (typed.facets) setFacets(typed.facets);
-      setResult(typed);
-    } catch (err) {
-      if ((err as { name?: string })?.name === "AbortError") return;
-      setError("Network error while querying sales cube.");
-    } finally {
-      if (reqId === seqRef.current) setLoading(false);
-    }
-  }, []);
+    },
+    []
+  );
 
   useEffect(() => {
+    const payload = JSON.parse(serverQueryKey) as ReturnType<typeof pickServerPayload>;
+    latestPayloadRef.current = payload;
     if (skipFirstRef.current) {
       skipFirstRef.current = false;
       return;
     }
     const timer = setTimeout(() => {
-      void runQuery(config);
+      void runQuery(payload);
     }, 120);
     return () => clearTimeout(timer);
-  }, [config, runQuery]);
+  }, [serverQueryKey, runQuery]);
 
   useEffect(() => () => abortRef.current?.abort(), []);
 
@@ -92,7 +117,7 @@ export function useOlapQuery(
         subsidiary_status: body.subsidiary_status ?? {},
         duration_ms: Number(body.duration_ms ?? 0),
       });
-      await runQuery(config, true);
+      await runQuery(latestPayloadRef.current, true);
       return {
         ok: true,
         factRows: Number(body.fact_rows ?? 0),
@@ -105,7 +130,7 @@ export function useOlapQuery(
     } finally {
       setRefreshing(false);
     }
-  }, [config, runQuery]);
+  }, [runQuery]);
 
   return {
     config,
@@ -116,7 +141,6 @@ export function useOlapQuery(
     loading,
     refreshing,
     error,
-    runQuery,
     refreshCube,
   };
 }

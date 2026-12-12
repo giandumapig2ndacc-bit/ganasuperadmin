@@ -23,7 +23,7 @@ export function resolveManilaDay(iso: string | null | undefined): string | null 
   return MANILA_DATE_FMT.format(d);
 }
 
-export function fmtPhp(amount: number): string {
+export function formatPhp(amount: number): string {
   return `₱${Math.round(amount).toLocaleString("en-US")}`;
 }
 

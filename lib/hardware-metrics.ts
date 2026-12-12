@@ -1,4 +1,4 @@
-import { fmtPhp, fmtRelativeAge, fmtShortDate, resolveYearMonth } from "./live-format.ts";
+import { formatPhp, fmtRelativeAge, fmtShortDate, resolveYearMonth } from "./live-format.ts";
 import type {
   ToyotaCategoryStat,
   ToyotaLiveSnapshot,
@@ -162,13 +162,13 @@ export function computeHardwareSnapshot(
   const kpis: OrgKpi[] = [
     {
       label: "Completed revenue",
-      value: fmtPhp(completedRevenue),
+      value: formatPhp(completedRevenue),
       detail: `${closedDealsCount} completed orders`,
       icon: "boxes",
     },
     {
       label: "Avg order value",
-      value: fmtPhp(avgDealValue),
+      value: formatPhp(avgDealValue),
       detail: `${closeRatePct}% close rate across ${totalOrdersCount} orders`,
       icon: "gauge",
     },
@@ -197,7 +197,7 @@ export function computeHardwareSnapshot(
       count: completedOrders.length,
       color: "#32d583",
       sort_order: 1,
-      detail: `${sharePct(completedOrders.length)}% · ${fmtPhp(completedRevenue)}`,
+      detail: `${sharePct(completedOrders.length)}% · ${formatPhp(completedRevenue)}`,
     },
     {
       id: "hw-stage-progress",
@@ -206,7 +206,7 @@ export function computeHardwareSnapshot(
       count: inProgressOrders.length,
       color: "#60a5fa",
       sort_order: 2,
-      detail: `${sharePct(inProgressOrders.length)}% · ${fmtPhp(inProgressRevenue)}`,
+      detail: `${sharePct(inProgressOrders.length)}% · ${formatPhp(inProgressRevenue)}`,
     },
     {
       id: "hw-stage-pending",
@@ -215,7 +215,7 @@ export function computeHardwareSnapshot(
       count: pendingOrders.length,
       color: "#f5a524",
       sort_order: 3,
-      detail: `${sharePct(pendingOrders.length)}% · ${fmtPhp(pendingRevenue)}`,
+      detail: `${sharePct(pendingOrders.length)}% · ${formatPhp(pendingRevenue)}`,
     },
     {
       id: "hw-stage-cancelled",
@@ -224,7 +224,7 @@ export function computeHardwareSnapshot(
       count: cancelledOrders.length,
       color: "#91a0b7",
       sort_order: 4,
-      detail: `${sharePct(cancelledOrders.length)}% · ${fmtPhp(cancelledRevenue)}`,
+      detail: `${sharePct(cancelledOrders.length)}% · ${formatPhp(cancelledRevenue)}`,
     },
   ];
 
@@ -234,7 +234,7 @@ export function computeHardwareSnapshot(
     reference_code: o.order_number ?? `ORD-${idx + 1}`,
     customer_name: o.company_name || o.customer_name || "Customer",
     item_label: `${o.fulfillment ?? "Pickup"} · ${o.payment_method ?? "Cash"}`,
-    owner_or_metric: fmtPhp(Number(o.total ?? 0) || 0),
+    owner_or_metric: formatPhp(Number(o.total ?? 0) || 0),
     status: o.status ? o.status.charAt(0).toUpperCase() + o.status.slice(1) : "Pending",
     sort_order: idx,
     created_at: o.created_at ?? new Date(nowMs).toISOString(),
@@ -276,7 +276,7 @@ export function computeHardwareSnapshot(
       organization_id: hardwareOrgId,
       name: displayName,
       category: (p.category_id && catNameById.get(p.category_id)) || "Hardware",
-      unit_price_label: `${fmtPhp(Number(p.price ?? 0) || 0)} / ${unit}`,
+      unit_price_label: `${formatPhp(Number(p.price ?? 0) || 0)} / ${unit}`,
       availability,
       updated_label: fmtShortDate(inv?.updated_at ?? p.updated_at),
       created_at: p.updated_at ?? new Date(nowMs).toISOString(),
@@ -349,7 +349,7 @@ export function computeHardwareSnapshot(
   const orderActivities: ActivityLog[] = orders.slice(0, 3).map((o) => ({
     id: `hw-act-ord-${o.id}`,
     organization_id: hardwareOrgId,
-    message: `Hardware Services: ${o.order_number ?? "Order"} (${o.status ?? "pending"}) · ${fmtPhp(Number(o.total ?? 0) || 0)}`,
+    message: `Hardware Services: ${o.order_number ?? "Order"} (${o.status ?? "pending"}) · ${formatPhp(Number(o.total ?? 0) || 0)}`,
     indicator_color: "#60a5fa",
     time_label: fmtRelativeAge(o.created_at, nowMs),
     created_at: o.created_at ?? new Date(nowMs).toISOString(),
@@ -379,7 +379,7 @@ export function computeHardwareSnapshot(
     },
     {
       title: "Customers & paid ledger",
-      body: `${customers.length} customers • Open pipeline ${fmtPhp(openPipelineAmount)} (${openPipelineCount} active) • ${paidTransactions.length} paid invoices (${fmtPhp(paidRevenue)}).`,
+      body: `${customers.length} customers • Open pipeline ${formatPhp(openPipelineAmount)} (${openPipelineCount} active) • ${paidTransactions.length} paid invoices (${formatPhp(paidRevenue)}).`,
     },
   ];
 

@@ -1,4 +1,4 @@
-import { fmtPhp, resolveManilaDay } from "./live-format.ts";
+import { formatPhp, resolveManilaDay } from "./live-format.ts";
 import type { FoodRawData } from "@/lib/food-metrics";
 import type { HardwareRawData } from "@/lib/hardware-metrics";
 import type { ToyotaLiveSnapshot, ToyotaRawData } from "@/lib/toyota-metrics";
@@ -695,7 +695,7 @@ export interface PivotMatrix {
 export function formatOlapMeasure(measureId: OlapMeasureId, value: number | null | undefined): string {
   if (value === null || value === undefined || !Number.isFinite(Number(value))) return "—";
   const meta = OLAP_MEASURES.find((m) => m.id === measureId);
-  if (meta?.format === "php") return fmtPhp(Number(value));
+  if (meta?.format === "php") return formatPhp(Number(value));
   return Math.round(Number(value)).toLocaleString("en-US");
 }
 

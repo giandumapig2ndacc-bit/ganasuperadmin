@@ -120,7 +120,7 @@ export default function LoginPage() {
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="giandumapig@gmail.com"
+                    placeholder="admin@company.com"
                     className="w-full bg-transparent text-[13px] text-[#f4f7fb] placeholder-[#607089] focus:outline-none"
                   />
                 </div>

@@ -1,5 +1,5 @@
 import {
-  fmtPhp,
+  formatPhp,
   fmtRelativeAge,
   fmtShortDate,
   resolveManilaDay,
@@ -327,20 +327,20 @@ export function computeFoodSnapshot(
   const kpis: OrgKpi[] = [
     {
       label: "Cumulative revenue",
-      value: fmtPhp(completedRevenue),
+      value: formatPhp(completedRevenue),
       detail: `${closedDealsCount.toLocaleString("en-US")} orders · ${dailyStats.length.toLocaleString("en-US")} days`,
       icon: "boxes",
     },
     {
       label: "Latest day sales",
-      value: fmtPhp(latestRev),
-      detail: `${latestOrders.toLocaleString("en-US")} orders · ${fmtPhp(avgDealValue)} avg`,
+      value: formatPhp(latestRev),
+      detail: `${latestOrders.toLocaleString("en-US")} orders · ${formatPhp(avgDealValue)} avg`,
       icon: "gauge",
     },
     {
       label: "Procurement",
       value: `${receivedPos} POs received`,
-      detail: `${fmtPhp(wastageCost)} wastage across ${wastage.length} logs`,
+      detail: `${formatPhp(wastageCost)} wastage across ${wastage.length} logs`,
       icon: "warehouse",
     },
     {
@@ -433,7 +433,7 @@ export function computeFoodSnapshot(
         reference_code: o.orderNumber ?? o.id ?? row.id,
         customer_name: o.customerName ?? o.name ?? o.customer ?? "Guest",
         item_label: `${o.visitType ?? "Dine-In"}${o.table ? ` · Table ${o.table}` : ""}`,
-        owner_or_metric: fmtPhp(Number(o.total ?? o.amount ?? 0) || 0),
+        owner_or_metric: formatPhp(Number(o.total ?? o.amount ?? 0) || 0),
         status: o.status ? o.status.toUpperCase() : "RECEIVED",
         sort_order: idx,
         created_at: orderTimestamp(row) || new Date(nowMs).toISOString(),
@@ -469,7 +469,7 @@ export function computeFoodSnapshot(
         reference_code: p.id ?? row.id,
         customer_name: p.supplier ?? "Supplier",
         item_label: `${p.ingredient ?? "Supply"} (${p.qty ?? 0} ${p.unit ?? ""})`.trim(),
-        owner_or_metric: fmtPhp(Number(p.totalCost ?? 0) || 0),
+        owner_or_metric: formatPhp(Number(p.totalCost ?? 0) || 0),
         status: p.status ?? "Received",
         sort_order: 40 + idx,
         created_at: row.updated_at ?? new Date(nowMs).toISOString(),
@@ -484,7 +484,7 @@ export function computeFoodSnapshot(
       organization_id: foodOrgId,
       name: (p.name ?? p.title ?? row.id).trim(),
       category: (p.category ?? "Kitchen").trim() || "Kitchen",
-      unit_price_label: fmtPhp(Number(p.price ?? 0) || 0),
+      unit_price_label: formatPhp(Number(p.price ?? 0) || 0),
       availability: available ? (p.station ? `${p.station} · Available` : "Available") : "86'd",
       updated_label: fmtShortDate(p.updatedAt ?? row.updated_at ?? null),
       created_at: p.updatedAt ?? row.updated_at ?? new Date(nowMs).toISOString(),
@@ -519,7 +519,7 @@ export function computeFoodSnapshot(
       return {
         id: `food-act-ord-${row.id}`,
         organization_id: foodOrgId,
-        message: `The Hungry Moon: Order ${o.orderNumber ?? o.id ?? row.id} (${o.status ?? "received"}) · ${fmtPhp(Number(o.total ?? o.amount ?? 0) || 0)}`,
+        message: `The Hungry Moon: Order ${o.orderNumber ?? o.id ?? row.id} (${o.status ?? "received"}) · ${formatPhp(Number(o.total ?? o.amount ?? 0) || 0)}`,
         indicator_color: "#32d583",
         time_label: fmtRelativeAge(ts, nowMs),
         created_at: ts,
@@ -551,7 +551,7 @@ export function computeFoodSnapshot(
       return {
         id: `food-act-wst-${row.id}`,
         organization_id: foodOrgId,
-        message: `The Hungry Moon: Wastage ${w.name ?? "Ingredient"} (${w.qty ?? 0} ${w.unit ?? ""}) · ${fmtPhp(Number(w.cost ?? 0) || 0)}`,
+        message: `The Hungry Moon: Wastage ${w.name ?? "Ingredient"} (${w.qty ?? 0} ${w.unit ?? ""}) · ${formatPhp(Number(w.cost ?? 0) || 0)}`,
         indicator_color: "#f5a524",
         time_label: fmtRelativeAge(ts, nowMs),
         created_at: ts,
@@ -568,11 +568,11 @@ export function computeFoodSnapshot(
   const summaryPanels: OrgSummaryPanel[] = [
     {
       title: "Latest day & kitchen pulse",
-      body: `${settings?.branch ?? "BGC Flagship"} • Latest (${latestDate}): ${fmtPhp(latestRev)} (${latestOrders} orders) • Tips ${fmtPhp(latestTips)} • Refunds ${fmtPhp(latestRefunds)} • Food cost ${latestFoodCost}%.`,
+      body: `${settings?.branch ?? "BGC Flagship"} • Latest (${latestDate}): ${formatPhp(latestRev)} (${latestOrders} orders) • Tips ${formatPhp(latestTips)} • Refunds ${formatPhp(latestRefunds)} • Food cost ${latestFoodCost}%.`,
     },
     {
       title: "Customers & procurement",
-      body: `${customers.length} CRM profiles (${vipCount} VIP) • ${activePromos} active promos • ${receivedPos}/${purchaseOrders.length} POs received • Cumulative refunds ${fmtPhp(statsRefundedAmount)}.`,
+      body: `${customers.length} CRM profiles (${vipCount} VIP) • ${activePromos} active promos • ${receivedPos}/${purchaseOrders.length} POs received • Cumulative refunds ${formatPhp(statsRefundedAmount)}.`,
     },
   ];
 
