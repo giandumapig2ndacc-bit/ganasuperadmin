@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { isValidSlug, parseCreateOrgInput } from "@/lib/routing";
+import { isSuperAdminUser, isValidSlug, parseCreateOrgInput, readOnlyErrorForSlug } from "@/lib/routing";
 import { createClient } from "@/lib/supabase/server";
 
 export interface ActionResult {
@@ -10,14 +10,15 @@ export interface ActionResult {
   error?: string;
 }
 
-function readOnlyErrorForSlug(slug?: string | null): string | null {
-  if (slug === "toyota-dealership") {
-    return "Toyota Dealership is a live read-only feed. Make changes inside Toyota Admin.";
+async function requireSuperAdmin(errorMessage: string) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!isSuperAdminUser(user)) {
+    return { ok: false as const, supabase, error: errorMessage };
   }
-  if (slug === "hardware-services") {
-    return "Hardware Services (Iron Stock) is a live read-only feed. Make changes inside Iron Stock Admin.";
-  }
-  return null;
+  return { ok: true as const, supabase };
 }
 
 async function getLiveOrgReadOnlyError(
@@ -39,14 +40,9 @@ export async function signOutAction() {
 }
 
 export async function createOrganizationAction(formData: FormData): Promise<ActionResult> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user || user.app_metadata?.role !== "super_admin") {
-    return { ok: false, error: "Only Super Admins can create organizations." };
-  }
+  const guard = await requireSuperAdmin("Only Super Admins can create organizations.");
+  if (!guard.ok) return { ok: false, error: guard.error };
+  const supabase = guard.supabase;
 
   const parsed = parseCreateOrgInput(formData);
   if (!parsed.ok) return parsed;
@@ -94,14 +90,9 @@ export async function toggleOrganizationStatusAction(
   orgId: string,
   nextStatus: "ACTIVE" | "INACTIVE"
 ): Promise<ActionResult> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user || user.app_metadata?.role !== "super_admin") {
-    return { ok: false, error: "Only Super Admins can change organization status." };
-  }
+  const guard = await requireSuperAdmin("Only Super Admins can change organization status.");
+  if (!guard.ok) return { ok: false, error: guard.error };
+  const supabase = guard.supabase;
 
   const { data, error } = await supabase
     .from("organizations")
@@ -123,11 +114,9 @@ export async function updateProductAvailabilityAction(
   productId: string,
   availability: string
 ): Promise<ActionResult> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return { ok: false, error: "Authentication required." };
+  const guard = await requireSuperAdmin("Only Super Admins can update products.");
+  if (!guard.ok) return { ok: false, error: guard.error };
+  const supabase = guard.supabase;
 
   const clean = availability.trim();
   if (!clean) return { ok: false, error: "Availability cannot be empty." };
@@ -163,11 +152,9 @@ export async function updateProductAvailabilityAction(
 }
 
 export async function createOrgRecordAction(formData: FormData): Promise<ActionResult> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return { ok: false, error: "Authentication required." };
+  const guard = await requireSuperAdmin("Only Super Admins can add records.");
+  if (!guard.ok) return { ok: false, error: guard.error };
+  const supabase = guard.supabase;
 
   const organizationId = String(formData.get("organization_id") ?? "").trim();
   const slug = String(formData.get("slug") ?? "").trim();
@@ -220,11 +207,9 @@ export async function updateOrgRecordStatusAction(
   status: string,
   slug: string
 ): Promise<ActionResult> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return { ok: false, error: "Authentication required." };
+  const guard = await requireSuperAdmin("Only Super Admins can update records.");
+  if (!guard.ok) return { ok: false, error: guard.error };
+  const supabase = guard.supabase;
 
   const clean = status.trim();
   if (!clean) return { ok: false, error: "Status cannot be empty." };
@@ -263,11 +248,9 @@ export async function updatePipelineStageAction(
   count: number,
   slug: string
 ): Promise<ActionResult> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return { ok: false, error: "Authentication required." };
+  const guard = await requireSuperAdmin("Only Super Admins can update pipeline stages.");
+  if (!guard.ok) return { ok: false, error: guard.error };
+  const supabase = guard.supabase;
 
   if (!Number.isFinite(count)) {
     return { ok: false, error: "Invalid pipeline stage count." };

@@ -1,3 +1,4 @@
+import { fmtPhp, fmtRelativeAge, fmtShortDate, resolveYearMonth } from "./live-format.ts";
 import type { ActivityLog, OrgKpi, OrgRecord, OrgSummaryPanel, PipelineStage, Product } from "@/lib/types";
 
 export interface ToyotaVehicleRow {
@@ -206,38 +207,6 @@ export interface ToyotaLiveResult {
   adminUrl: string;
   error?: string;
   snapshot: ToyotaLiveSnapshot | null;
-}
-
-function fmtPhp(amount: number): string {
-  return `₱${Math.round(amount).toLocaleString("en-US")}`;
-}
-
-function fmtShortDate(iso: string | null): string {
-  if (!iso) return "—";
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "Asia/Manila" });
-}
-
-function resolveYearMonth(iso: string | null): string | null {
-  if (!iso) return null;
-  const direct = /^(\d{4})-(\d{2})/.exec(iso.trim());
-  if (direct) return `${direct[1]}-${direct[2]}`;
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return null;
-  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
-}
-
-function fmtRelativeAge(iso: string | null, nowMs: number): string {
-  if (!iso) return "now";
-  const t = new Date(iso).getTime();
-  if (Number.isNaN(t)) return "now";
-  const diffMin = Math.max(0, Math.floor((nowMs - t) / 60_000));
-  if (diffMin < 1) return "Just now";
-  if (diffMin < 60) return `${diffMin}m`;
-  const diffHr = Math.floor(diffMin / 60);
-  if (diffHr < 24) return `${diffHr}h`;
-  return `${Math.floor(diffHr / 24)}d`;
 }
 
 export function computeToyotaSnapshot(

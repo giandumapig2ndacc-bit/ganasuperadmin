@@ -22,6 +22,30 @@ export function isProtectedRoute(pathname: string): boolean {
   return isSuperAdminRoute(pathname) || pathname.startsWith("/orgs");
 }
 
+export function isSuperAdminUser(
+  user: { app_metadata?: Record<string, unknown> } | null | undefined
+): boolean {
+  return user?.app_metadata?.role === "super_admin";
+}
+
+export function authorizeSuperAdminCheck(
+  user: { app_metadata?: Record<string, unknown> } | null | undefined
+): { ok: true } | { ok: false; status: 401 | 403; error: string } {
+  if (!user) return { ok: false, status: 401, error: "Unauthorized" };
+  if (!isSuperAdminUser(user)) return { ok: false, status: 403, error: "Forbidden" };
+  return { ok: true };
+}
+
+export function readOnlyErrorForSlug(slug?: string | null): string | null {
+  if (slug === "toyota-dealership") {
+    return "Toyota Dealership is a live read-only feed. Make changes inside Toyota Admin.";
+  }
+  if (slug === "hardware-services") {
+    return "Hardware Services (Iron Stock) is a live read-only feed. Make changes inside Iron Stock Admin.";
+  }
+  return null;
+}
+
 export function resolveRouteRedirect(input: {
   pathname: string;
   isAuthenticated: boolean;

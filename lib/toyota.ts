@@ -27,7 +27,7 @@ const connector = createExternalSupabaseConnector({
   label: "Toyota",
 });
 
-// shortcut: capped at 10,000 rows per table; move rollups to a SQL RPC if Toyota exceeds 10k sales
+// shortcut: full-table fetch on burst changes capped at 10,000 rows per table; move rollups to an external SQL RPC if Toyota exceeds 2,000 sales
 const MAX_PAGES = 10;
 const PAGE_SIZE = 1000;
 
@@ -95,44 +95,11 @@ export async function getRecentOrFreshToyotaSnapshot(
   return connector.getCachedSnapshot(maxAgeMs) ?? fetchToyotaSnapshot(toyotaOrgId);
 }
 
-export async function fetchToyotaSnapshot(toyotaOrgId?: string): Promise<ToyotaLiveResult> {
-  const adminUrl = connector.getAdminUrl();
-  const fetchedAt = new Date().toISOString();
-
-  const { client, error } = await connector.getClient();
-  if (!client) {
-    return { connected: false, fetchedAt, adminUrl, error, snapshot: null };
-  }
-
-  try {
-    let results = await queryToyotaTables(client);
-
-    const firstErr = results.find((r) => r.error)?.error;
-    const isAuthErr =
-      firstErr &&
-      (firstErr.code === "PGRST301" || /jwt|expired|unauthorized/i.test(firstErr.message));
-    if (isAuthErr && connector.hasCachedToken()) {
-      connector.clearToken();
-      const retry = await connector.getClient();
-      if (retry.client) {
-        results = await queryToyotaTables(retry.client);
-      }
-    }
-
-    const queryErr = results.find((r) => r.error)?.error;
-    if (queryErr) {
-      return {
-        connected: false,
-        fetchedAt,
-        adminUrl,
-        error: queryErr.message,
-        snapshot: null,
-      };
-    }
-
+export function fetchToyotaSnapshot(toyotaOrgId?: string): Promise<ToyotaLiveResult> {
+  return connector.runSnapshot(queryToyotaTables, (results) => {
     const [vehiclesRes, unitsRes, customersRes, salesRes, drivesRes, inquiriesRes, actRes] = results;
 
-    const snapshot = computeToyotaSnapshot(
+    return computeToyotaSnapshot(
       {
         vehicles: (vehiclesRes.data ?? []) as ToyotaVehicleRow[],
         units: (unitsRes.data ?? []) as ToyotaUnitRow[],
@@ -144,22 +111,5 @@ export async function fetchToyotaSnapshot(toyotaOrgId?: string): Promise<ToyotaL
       },
       toyotaOrgId ?? "toyota-live"
     );
-
-    const okResult: ToyotaLiveResult = {
-      connected: true,
-      fetchedAt,
-      adminUrl,
-      snapshot,
-    };
-    connector.setCachedSnapshot(okResult);
-    return okResult;
-  } catch (err) {
-    return {
-      connected: false,
-      fetchedAt,
-      adminUrl,
-      error: err instanceof Error ? err.message : "Failed to connect to Toyota Supabase.",
-      snapshot: null,
-    };
-  }
+  });
 }

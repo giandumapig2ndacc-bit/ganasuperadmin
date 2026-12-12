@@ -24,7 +24,7 @@ const connector = createExternalSupabaseConnector({
   label: "Iron Stock",
 });
 
-// shortcut: capped at 10,000 rows per table; move rollups to a SQL RPC if Hardware exceeds 10k rows
+// shortcut: full-table fetch on burst changes capped at 10,000 rows per table; move rollups to an external SQL RPC if Hardware exceeds 2,000 orders
 const MAX_PAGES = 10;
 const PAGE_SIZE = 1000;
 
@@ -112,41 +112,8 @@ export async function getRecentOrFreshHardwareSnapshot(
   return connector.getCachedSnapshot(maxAgeMs) ?? fetchHardwareSnapshot(hardwareOrgId);
 }
 
-export async function fetchHardwareSnapshot(hardwareOrgId?: string): Promise<ToyotaLiveResult> {
-  const adminUrl = connector.getAdminUrl();
-  const fetchedAt = new Date().toISOString();
-
-  const { client, error } = await connector.getClient();
-  if (!client) {
-    return { connected: false, fetchedAt, adminUrl, error, snapshot: null };
-  }
-
-  try {
-    let results = await queryHardwareTables(client);
-
-    const firstErr = results.find((r) => r.error)?.error;
-    const isAuthErr =
-      firstErr &&
-      (firstErr.code === "PGRST301" || /jwt|expired|unauthorized/i.test(firstErr.message));
-    if (isAuthErr && connector.hasCachedToken()) {
-      connector.clearToken();
-      const retry = await connector.getClient();
-      if (retry.client) {
-        results = await queryHardwareTables(retry.client);
-      }
-    }
-
-    const queryErr = results.find((r) => r.error)?.error;
-    if (queryErr) {
-      return {
-        connected: false,
-        fetchedAt,
-        adminUrl,
-        error: queryErr.message,
-        snapshot: null,
-      };
-    }
-
+export function fetchHardwareSnapshot(hardwareOrgId?: string): Promise<ToyotaLiveResult> {
+  return connector.runSnapshot(queryHardwareTables, (results) => {
     const [
       categoriesRes,
       productsRes,
@@ -158,7 +125,7 @@ export async function fetchHardwareSnapshot(hardwareOrgId?: string): Promise<Toy
       movementsRes,
     ] = results;
 
-    const snapshot = computeHardwareSnapshot(
+    return computeHardwareSnapshot(
       {
         categories: (categoriesRes.data ?? []) as HardwareCategoryRow[],
         products: (productsRes.data ?? []) as HardwareProductRow[],
@@ -171,22 +138,5 @@ export async function fetchHardwareSnapshot(hardwareOrgId?: string): Promise<Toy
       },
       hardwareOrgId ?? "hardware-live"
     );
-
-    const okResult: ToyotaLiveResult = {
-      connected: true,
-      fetchedAt,
-      adminUrl,
-      snapshot,
-    };
-    connector.setCachedSnapshot(okResult);
-    return okResult;
-  } catch (err) {
-    return {
-      connected: false,
-      fetchedAt,
-      adminUrl,
-      error: err instanceof Error ? err.message : "Failed to connect to Iron Stock Supabase.",
-      snapshot: null,
-    };
-  }
+  });
 }

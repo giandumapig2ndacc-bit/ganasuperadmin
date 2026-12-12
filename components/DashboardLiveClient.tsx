@@ -79,17 +79,32 @@ export function DashboardLiveClient({
       ...(toyotaSnap && toyotaOrgId ? [toyotaOrgId] : []),
       ...(hardwareSnap && hardwareOrgId ? [hardwareOrgId] : []),
     ]);
-    const baseLogs =
-      hideOrgIds.size > 0
-        ? activityLogs.filter((log) => !log.organization_id || !hideOrgIds.has(log.organization_id))
-        : activityLogs;
+    const scopedOrgId = dashboard.selectedOrg?.id ?? null;
+    const baseLogs = activityLogs.filter((log) => {
+      if (log.organization_id && hideOrgIds.has(log.organization_id)) return false;
+      if (scopedOrgId && log.organization_id !== scopedOrgId) return false;
+      return true;
+    });
+    const includeToyotaLogs =
+      selectedOrgSlug === "ALL" || selectedOrgSlug === "toyota-dealership";
+    const includeHardwareLogs =
+      selectedOrgSlug === "ALL" || selectedOrgSlug === "hardware-services";
     const liveFeedLogs = [
-      ...(toyotaSnap?.activities.slice(0, 2) ?? []),
-      ...(hardwareSnap?.activities.slice(0, 2) ?? []),
+      ...(includeToyotaLogs ? toyotaSnap?.activities ?? [] : []),
+      ...(includeHardwareLogs ? hardwareSnap?.activities ?? [] : []),
     ];
-    if (liveFeedLogs.length === 0) return baseLogs.slice(0, 4);
-    return [...liveFeedLogs, ...baseLogs].slice(0, 4);
-  }, [activityLogs, toyotaLive, hardwareLive, toyotaOrgId, hardwareOrgId]);
+    return [...liveFeedLogs, ...baseLogs]
+      .sort((a, b) => (b.created_at ?? "").localeCompare(a.created_at ?? ""))
+      .slice(0, 4);
+  }, [
+    activityLogs,
+    toyotaLive,
+    hardwareLive,
+    toyotaOrgId,
+    hardwareOrgId,
+    selectedOrgSlug,
+    dashboard.selectedOrg,
+  ]);
 
   const toyotaConnected = Boolean(toyotaLive?.connected);
   const hardwareConnected = Boolean(hardwareLive?.connected);

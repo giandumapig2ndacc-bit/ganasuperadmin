@@ -3,7 +3,6 @@
 import { useState, useTransition } from "react";
 import { createOrganizationAction, toggleOrganizationStatusAction } from "@/app/actions";
 import { DoubleBezel } from "@/components/ui/DoubleBezel";
-import { useHardwareLive, useToyotaLive } from "@/components/ui/LiveSyncBadge";
 import { ModalShell } from "@/components/ui/ModalShell";
 import { PillButton } from "@/components/ui/PillButton";
 import { useToast } from "@/components/ui/ToastProvider";
@@ -39,32 +38,18 @@ export function OrganizationsClient({
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   const { pushToast } = useToast();
-  const { live: toyotaLive, streamStatus: toyotaStreamStatus } = useToyotaLive(
-    initialToyotaLive,
-    true
-  );
-  const { live: hardwareLive, streamStatus: hardwareStreamStatus } = useHardwareLive(
-    initialHardwareLive,
-    true
-  );
   useWorkspaceRealtime(["organizations"]);
 
   function getLiveRowMeta(slug: string) {
     const isToyota = slug === "toyota-dealership";
     const isHardware = slug === "hardware-services";
     if (!isToyota && !isHardware) return null;
-    const feed = isToyota ? toyotaLive : hardwareLive;
-    const status = isToyota ? toyotaStreamStatus : hardwareStreamStatus;
-    const fallbackUrl = isToyota ? initialToyotaLive.adminUrl : initialHardwareLive.adminUrl;
+    const feed = isToyota ? initialToyotaLive : initialHardwareLive;
     const connected = Boolean(feed?.connected);
     return {
       connected,
-      statusLabel: !connected
-        ? "OFFLINE"
-        : status === "reconnecting"
-        ? "RECONNECTING"
-        : "REALTIME",
-      adminUrl: feed?.adminUrl ?? fallbackUrl,
+      statusLabel: connected ? "LIVE" : "OFFLINE",
+      adminUrl: feed.adminUrl,
       adminLabel: isToyota ? "Toyota Admin" : "Iron Stock Admin",
     };
   }
