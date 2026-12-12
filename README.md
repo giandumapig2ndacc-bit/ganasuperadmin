@@ -51,3 +51,13 @@ Access is restricted to Super Admin credentials only:
 
 - **Super Admin:** `giandumapig@gmail.com` (`Gian Dumapig`)
 - **Initial Password (seeded):** `SuperAdmin2026!` (rotate in Supabase Authentication after first sign-in)
+
+## Process 8.0: Sales Cube Analytics (`/olap`)
+
+Multi-subsidiary OLAP star schema (`sa_etl_*`) and Postgres analytical RPC (`public.olap_query`) stored in the Super Admin Supabase database (`supabase/migrations/0010_olap_sales_cube.sql`):
+
+- **Refresh the cube:** Open `/olap` and click **Refresh cube** (calls `POST /api/olap/refresh`). It extracts live sales from Toyota, Iron Stock, and The Hungry Moon in parallel (bounded by a 5s `AbortError` timeout), replaces each subsidiary's staged rows atomically via `replace_staging_org_sales()`, and runs `refresh_sales_cube()` to rebuild dimensions, `sa_etl_fact_sales`, and materialized views (`sa_etl_mv_month_org_category`, `sa_etl_mv_month_channel`). If an external database is offline, previously staged rows are retained automatically (or seeded from `subsidiary_snapshots`).
+- **Add a new dimension or measure:**
+  1. Add the column to `sa_etl_staging_sales` + the corresponding `sa_etl_dim_*` or `sa_etl_fact_sales` table and `sa_etl_sales_cube_view` in a new migration.
+  2. Add the identifier to `v_allowed_dims` or `v_allowed_measures` (and its `CASE` expression) inside `public.olap_query(...)`.
+  3. Register it in `OLAP_DIMENSIONS` or `OLAP_MEASURES` in `lib/olap-etl.ts` and populate it in the subsidiary normalizers.

@@ -230,6 +230,41 @@ export function createExternalSupabaseConnector(cfg: ExternalConnectorConfig) {
     }
   }
 
+  async function runTables<T extends Array<{ error: { code?: string; message: string } | null }>>(
+    queryTables: (client: SupabaseClient) => Promise<T>
+  ): Promise<{ ok: true; results: T } | { ok: false; error: string }> {
+    const { client, error } = await getClient();
+    if (!client) {
+      return { ok: false, error: error ?? `${cfg.label} Supabase unavailable.` };
+    }
+    try {
+      let results = await queryTables(client);
+
+      const firstErr = results.find((r) => r.error)?.error;
+      const isAuthErr =
+        firstErr &&
+        (firstErr.code === "PGRST301" || /jwt|expired|unauthorized/i.test(firstErr.message));
+      if (isAuthErr && hasCachedToken()) {
+        clearToken();
+        const retry = await getClient();
+        if (retry.client) {
+          results = await queryTables(retry.client);
+        }
+      }
+
+      const queryErr = results.find((r) => r.error)?.error;
+      if (queryErr) {
+        return { ok: false, error: queryErr.message };
+      }
+      return { ok: true, results };
+    } catch (err) {
+      return {
+        ok: false,
+        error: err instanceof Error ? err.message : `Failed to connect to ${cfg.label} Supabase.`,
+      };
+    }
+  }
+
   function runSnapshot<T extends Array<{ error: { code?: string; message: string } | null }>>(
     queryTables: (client: SupabaseClient) => Promise<T>,
     buildSnapshot: (results: T) => NonNullable<ToyotaLiveResult["snapshot"]>
@@ -239,62 +274,28 @@ export function createExternalSupabaseConnector(cfg: ExternalConnectorConfig) {
     inFlightRun = (async () => {
       const adminUrl = getAdminUrl();
       const fetchedAt = new Date().toISOString();
-
-      const { client, error } = await getClient();
-      if (!client) {
-        const fail: ToyotaLiveResult = { connected: false, fetchedAt, adminUrl, error, snapshot: null };
-        setCachedSnapshot(fail);
-        return fail;
-      }
-
-      try {
-        let results = await queryTables(client);
-
-        const firstErr = results.find((r) => r.error)?.error;
-        const isAuthErr =
-          firstErr &&
-          (firstErr.code === "PGRST301" || /jwt|expired|unauthorized/i.test(firstErr.message));
-        if (isAuthErr && hasCachedToken()) {
-          clearToken();
-          const retry = await getClient();
-          if (retry.client) {
-            results = await queryTables(retry.client);
-          }
-        }
-
-        const queryErr = results.find((r) => r.error)?.error;
-        if (queryErr) {
-          const fail: ToyotaLiveResult = {
-            connected: false,
-            fetchedAt,
-            adminUrl,
-            error: queryErr.message,
-            snapshot: null,
-          };
-          setCachedSnapshot(fail);
-          return fail;
-        }
-
-        const okResult: ToyotaLiveResult = {
-          connected: true,
-          stale: false,
-          fetchedAt,
-          adminUrl,
-          snapshot: buildSnapshot(results),
-        };
-        setCachedSnapshot(okResult);
-        return okResult;
-      } catch (err) {
+      const res = await runTables(queryTables);
+      if (!res.ok) {
         const fail: ToyotaLiveResult = {
           connected: false,
           fetchedAt,
           adminUrl,
-          error: err instanceof Error ? err.message : `Failed to connect to ${cfg.label} Supabase.`,
+          error: res.error,
           snapshot: null,
         };
         setCachedSnapshot(fail);
         return fail;
       }
+
+      const okResult: ToyotaLiveResult = {
+        connected: true,
+        stale: false,
+        fetchedAt,
+        adminUrl,
+        snapshot: buildSnapshot(res.results),
+      };
+      setCachedSnapshot(okResult);
+      return okResult;
     })().finally(() => {
       inFlightRun = null;
     });
@@ -308,6 +309,7 @@ export function createExternalSupabaseConnector(cfg: ExternalConnectorConfig) {
     pingTable,
     getCachedSnapshot,
     getAnyCachedSnapshot,
+    runTables,
     runSnapshot,
   };
 }

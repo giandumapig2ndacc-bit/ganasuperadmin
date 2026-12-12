@@ -285,3 +285,34 @@ export async function updatePipelineStageAction(
   if (isValidSlug(slug)) revalidatePath(`/orgs/${slug}`);
   return { ok: true };
 }
+
+export async function saveOlapViewAction(
+  name: string,
+  config: Record<string, unknown>
+): Promise<ActionResult & { id?: string }> {
+  const guard = await requireSuperAdmin("Only Super Admins can save OLAP views.");
+  if (!guard.ok) return { ok: false, error: guard.error };
+
+  const clean = name.trim();
+  if (!clean) return { ok: false, error: "View name is required." };
+
+  const { data, error } = await guard.supabase
+    .from("sa_olap_saved_views")
+    .insert({ name: clean, config })
+    .select("id")
+    .single();
+
+  if (error) return { ok: false, error: error.message };
+  revalidatePath("/olap");
+  return { ok: true, id: data?.id };
+}
+
+export async function deleteOlapViewAction(viewId: string): Promise<ActionResult> {
+  const guard = await requireSuperAdmin("Only Super Admins can delete OLAP views.");
+  if (!guard.ok) return { ok: false, error: guard.error };
+
+  const { error } = await guard.supabase.from("sa_olap_saved_views").delete().eq("id", viewId);
+  if (error) return { ok: false, error: error.message };
+  revalidatePath("/olap");
+  return { ok: true };
+}

@@ -90,21 +90,27 @@ export async function getRecentOrFreshToyotaSnapshot(
   return connector.getCachedSnapshot(maxAgeMs) ?? fetchToyotaSnapshot(toyotaOrgId);
 }
 
-export function fetchToyotaSnapshot(toyotaOrgId?: string): Promise<ToyotaLiveResult> {
-  return connector.runSnapshot(queryToyotaTables, (results) => {
-    const [vehiclesRes, unitsRes, customersRes, salesRes, drivesRes, inquiriesRes, actRes] = results;
+function mapToyotaRaw(results: Awaited<ReturnType<typeof queryToyotaTables>>) {
+  const [vehiclesRes, unitsRes, customersRes, salesRes, drivesRes, inquiriesRes, actRes] = results;
+  return {
+    vehicles: (vehiclesRes.data ?? []) as ToyotaVehicleRow[],
+    units: (unitsRes.data ?? []) as ToyotaUnitRow[],
+    customers: (customersRes.data ?? []) as ToyotaCustomerRow[],
+    sales: (salesRes.data ?? []) as ToyotaSaleRow[],
+    testDrives: (drivesRes.data ?? []) as ToyotaTestDriveRow[],
+    inquiries: (inquiriesRes.data ?? []) as ToyotaInquiryRow[],
+    activityLog: (actRes.data ?? []) as ToyotaActivityRow[],
+  };
+}
 
-    return computeToyotaSnapshot(
-      {
-        vehicles: (vehiclesRes.data ?? []) as ToyotaVehicleRow[],
-        units: (unitsRes.data ?? []) as ToyotaUnitRow[],
-        customers: (customersRes.data ?? []) as ToyotaCustomerRow[],
-        sales: (salesRes.data ?? []) as ToyotaSaleRow[],
-        testDrives: (drivesRes.data ?? []) as ToyotaTestDriveRow[],
-        inquiries: (inquiriesRes.data ?? []) as ToyotaInquiryRow[],
-        activityLog: (actRes.data ?? []) as ToyotaActivityRow[],
-      },
-      toyotaOrgId ?? "toyota-live"
-    );
-  });
+export async function fetchToyotaRawData() {
+  const res = await connector.runTables(queryToyotaTables);
+  if (!res.ok) return res;
+  return { ok: true as const, data: mapToyotaRaw(res.results) };
+}
+
+export function fetchToyotaSnapshot(toyotaOrgId?: string): Promise<ToyotaLiveResult> {
+  return connector.runSnapshot(queryToyotaTables, (results) =>
+    computeToyotaSnapshot(mapToyotaRaw(results), toyotaOrgId ?? "toyota-live")
+  );
 }

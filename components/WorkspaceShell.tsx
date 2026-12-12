@@ -81,6 +81,12 @@ export function WorkspaceShell({
             icon: pathname === "/products" ? "/icons/chart-column-stacked-active.svg" : "/icons/chart-column-stacked.svg",
             active: pathname === "/products",
           },
+          {
+            href: "/olap",
+            label: "Sales Cube",
+            icon: pathname === "/olap" ? "/icons/chart-column-stacked-active.svg" : "/icons/chart-column-stacked.svg",
+            active: pathname === "/olap",
+          },
         ]
       : []),
     ...visibleOrgs.map((org) => {

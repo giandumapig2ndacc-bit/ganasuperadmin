@@ -114,31 +114,37 @@ export async function getRecentOrFreshHardwareSnapshot(
   return connector.getCachedSnapshot(maxAgeMs) ?? fetchHardwareSnapshot(hardwareOrgId);
 }
 
-export function fetchHardwareSnapshot(hardwareOrgId?: string): Promise<ToyotaLiveResult> {
-  return connector.runSnapshot(queryHardwareTables, (results) => {
-    const [
-      categoriesRes,
-      productsRes,
-      inventoryRes,
-      customersRes,
-      ordersRes,
-      orderItemsRes,
-      transactionsRes,
-      movementsRes,
-    ] = results;
+function mapHardwareRaw(results: Awaited<ReturnType<typeof queryHardwareTables>>) {
+  const [
+    categoriesRes,
+    productsRes,
+    inventoryRes,
+    customersRes,
+    ordersRes,
+    orderItemsRes,
+    transactionsRes,
+    movementsRes,
+  ] = results;
+  return {
+    categories: (categoriesRes.data ?? []) as HardwareCategoryRow[],
+    products: (productsRes.data ?? []) as HardwareProductRow[],
+    inventory: (inventoryRes.data ?? []) as HardwareInventoryRow[],
+    customers: (customersRes.data ?? []) as HardwareCustomerRow[],
+    orders: (ordersRes.data ?? []) as HardwareOrderRow[],
+    orderItems: (orderItemsRes.data ?? []) as HardwareOrderItemRow[],
+    transactions: (transactionsRes.data ?? []) as HardwareTransactionRow[],
+    movements: (movementsRes.data ?? []) as HardwareMovementRow[],
+  };
+}
 
-    return computeHardwareSnapshot(
-      {
-        categories: (categoriesRes.data ?? []) as HardwareCategoryRow[],
-        products: (productsRes.data ?? []) as HardwareProductRow[],
-        inventory: (inventoryRes.data ?? []) as HardwareInventoryRow[],
-        customers: (customersRes.data ?? []) as HardwareCustomerRow[],
-        orders: (ordersRes.data ?? []) as HardwareOrderRow[],
-        orderItems: (orderItemsRes.data ?? []) as HardwareOrderItemRow[],
-        transactions: (transactionsRes.data ?? []) as HardwareTransactionRow[],
-        movements: (movementsRes.data ?? []) as HardwareMovementRow[],
-      },
-      hardwareOrgId ?? "hardware-live"
-    );
-  });
+export async function fetchHardwareRawData() {
+  const res = await connector.runTables(queryHardwareTables);
+  if (!res.ok) return res;
+  return { ok: true as const, data: mapHardwareRaw(res.results) };
+}
+
+export function fetchHardwareSnapshot(hardwareOrgId?: string): Promise<ToyotaLiveResult> {
+  return connector.runSnapshot(queryHardwareTables, (results) =>
+    computeHardwareSnapshot(mapHardwareRaw(results), hardwareOrgId ?? "hardware-live")
+  );
 }

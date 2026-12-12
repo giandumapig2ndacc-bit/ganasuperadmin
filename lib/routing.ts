@@ -12,7 +12,7 @@ export function isValidSlug(slug: string): boolean {
   return /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug);
 }
 
-export const SUPER_ADMIN_ROUTES = ["/dashboard", "/organizations", "/products"];
+export const SUPER_ADMIN_ROUTES = ["/dashboard", "/organizations", "/products", "/olap"];
 
 export function isSuperAdminRoute(pathname: string): boolean {
   return SUPER_ADMIN_ROUTES.some((route) => pathname.startsWith(route));

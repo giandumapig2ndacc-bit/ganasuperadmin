@@ -127,35 +127,41 @@ export async function getRecentOrFreshFoodSnapshot(
   return connector.getCachedSnapshot(maxAgeMs) ?? fetchFoodSnapshot(foodOrgId);
 }
 
-export function fetchFoodSnapshot(foodOrgId?: string): Promise<ToyotaLiveResult> {
-  return connector.runSnapshot(queryFoodTables, (results) => {
-    const [
-      dailyRes,
-      ordersRes,
-      productsRes,
-      customersRes,
-      reservationsRes,
-      poRes,
-      wastageRes,
-      promosRes,
-      shiftsRes,
-      settingsRes,
-    ] = results;
+function mapFoodRaw(results: Awaited<ReturnType<typeof queryFoodTables>>) {
+  const [
+    dailyRes,
+    ordersRes,
+    productsRes,
+    customersRes,
+    reservationsRes,
+    poRes,
+    wastageRes,
+    promosRes,
+    shiftsRes,
+    settingsRes,
+  ] = results;
+  return {
+    dailyStats: (dailyRes.data ?? []) as HmJsonRow<HmDailyStatData>[],
+    orders: (ordersRes.data ?? []) as HmJsonRow<HmOrderData>[],
+    products: (productsRes.data ?? []) as HmJsonRow<HmProductData>[],
+    customers: (customersRes.data ?? []) as HmJsonRow<HmCustomerData>[],
+    reservations: (reservationsRes.data ?? []) as HmJsonRow<HmReservationData>[],
+    purchaseOrders: (poRes.data ?? []) as HmJsonRow<HmPurchaseOrderData>[],
+    wastage: (wastageRes.data ?? []) as HmJsonRow<HmWastageData>[],
+    promos: (promosRes.data ?? []) as HmJsonRow<HmPromoData>[],
+    shifts: (shiftsRes.data ?? []) as HmJsonRow<HmShiftData>[],
+    settings: (settingsRes.data ?? []) as HmJsonRow<HmSettingsData>[],
+  };
+}
 
-    return computeFoodSnapshot(
-      {
-        dailyStats: (dailyRes.data ?? []) as HmJsonRow<HmDailyStatData>[],
-        orders: (ordersRes.data ?? []) as HmJsonRow<HmOrderData>[],
-        products: (productsRes.data ?? []) as HmJsonRow<HmProductData>[],
-        customers: (customersRes.data ?? []) as HmJsonRow<HmCustomerData>[],
-        reservations: (reservationsRes.data ?? []) as HmJsonRow<HmReservationData>[],
-        purchaseOrders: (poRes.data ?? []) as HmJsonRow<HmPurchaseOrderData>[],
-        wastage: (wastageRes.data ?? []) as HmJsonRow<HmWastageData>[],
-        promos: (promosRes.data ?? []) as HmJsonRow<HmPromoData>[],
-        shifts: (shiftsRes.data ?? []) as HmJsonRow<HmShiftData>[],
-        settings: (settingsRes.data ?? []) as HmJsonRow<HmSettingsData>[],
-      },
-      foodOrgId ?? "food-live"
-    );
-  });
+export async function fetchFoodRawData() {
+  const res = await connector.runTables(queryFoodTables);
+  if (!res.ok) return res;
+  return { ok: true as const, data: mapFoodRaw(res.results) };
+}
+
+export function fetchFoodSnapshot(foodOrgId?: string): Promise<ToyotaLiveResult> {
+  return connector.runSnapshot(queryFoodTables, (results) =>
+    computeFoodSnapshot(mapFoodRaw(results), foodOrgId ?? "food-live")
+  );
 }
