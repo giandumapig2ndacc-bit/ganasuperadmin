@@ -302,7 +302,7 @@ export function OlapPivotTable({
                     <>
                       {matrix.colKeys.map((ck) => (
                         <td key={ck} className="px-4 py-3.5 text-right font-mono tabular-nums">
-                          {formatOlapMeasure(matrix.primaryMeasure, matrix.colTotals[ck] ?? 0)}
+                          {formatOlapMeasure(matrix.primaryMeasure, matrix.colTotals[ck] ?? null)}
                         </td>
                       ))}
                       <td className="px-4 py-3.5 text-right font-mono tabular-nums">

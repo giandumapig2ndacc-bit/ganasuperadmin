@@ -8,27 +8,39 @@ import { requireWorkspaceContext } from "@/lib/supabase/server";
 import { getAnyCachedToyotaSnapshot, pingToyotaConnection } from "@/lib/toyota";
 import type { ToyotaLiveResult } from "@/lib/toyota-metrics";
 
-function pickCached(
+async function resolveLiveStatus(
   mem: ToyotaLiveResult | null,
-  db: ToyotaLiveResult | undefined
-): ToyotaLiveResult | null {
-  if (mem?.connected) return mem;
+  db: ToyotaLiveResult | undefined,
+  ping: () => Promise<ToyotaLiveResult>
+): Promise<ToyotaLiveResult> {
+  if (mem?.connected && !mem.stale) return mem;
+  const freshPing = await ping();
+  if (freshPing.connected) return freshPing;
   if (db) return db;
-  return mem;
+  return freshPing;
 }
 
 async function OrganizationsContent() {
   const { supabase, organizations } = await requireWorkspaceContext();
 
   const dbCache = await loadDbSnapshots(supabase);
-  const cachedToyota = pickCached(getAnyCachedToyotaSnapshot(), dbCache.get("toyota-dealership"));
-  const cachedHardware = pickCached(getAnyCachedHardwareSnapshot(), dbCache.get("hardware-services"));
-  const cachedFood = pickCached(getAnyCachedFoodSnapshot(), dbCache.get("the-hungry-moon"));
 
   const [toyotaLive, hardwareLive, foodLive] = await Promise.all([
-    cachedToyota ? Promise.resolve(cachedToyota) : pingToyotaConnection(),
-    cachedHardware ? Promise.resolve(cachedHardware) : pingHardwareConnection(),
-    cachedFood ? Promise.resolve(cachedFood) : pingFoodConnection(),
+    resolveLiveStatus(
+      getAnyCachedToyotaSnapshot(),
+      dbCache.get("toyota-dealership"),
+      pingToyotaConnection
+    ),
+    resolveLiveStatus(
+      getAnyCachedHardwareSnapshot(),
+      dbCache.get("hardware-services"),
+      pingHardwareConnection
+    ),
+    resolveLiveStatus(
+      getAnyCachedFoodSnapshot(),
+      dbCache.get("the-hungry-moon"),
+      pingFoodConnection
+    ),
   ]);
 
   return (

@@ -81,6 +81,80 @@ export const OLAP_MEASURES: OlapMeasureMeta[] = [
   { id: "gross_margin_php", label: "Gross Profit", shortLabel: "Profit", format: "php" },
 ];
 
+export const OLAP_PIVOT_COL_DIMS: OlapDimId[] = [
+  "year",
+  "quarter",
+  "month",
+  "sector",
+  "org_name",
+  "category",
+  "customer_segment",
+  "channel",
+  "payment_method",
+  "status_group",
+];
+
+const OLAP_TIME_PRIORITY: OlapDimId[] = ["day", "week", "month", "quarter", "year"];
+
+export function getValidCompareModes(
+  rowDims: OlapDimId[],
+  colDims: OlapDimId[]
+): OlapCompareMode[] {
+  if (colDims.length > 0) return [];
+  const timeDim = OLAP_TIME_PRIORITY.find((d) => rowDims.includes(d));
+  switch (timeDim) {
+    case "day":
+    case "month":
+      return ["MoM", "YoY"];
+    case "quarter":
+      return ["QoQ", "YoY"];
+    case "week":
+    case "year":
+      return ["YoY"];
+    default:
+      return [];
+  }
+}
+
+export function reconcileStatusMeasures(
+  measures: OlapMeasureId[],
+  statusFilter: string | string[] | undefined
+): OlapMeasureId[] {
+  const promote = (target: OlapMeasureId): OlapMeasureId[] => [
+    target,
+    ...measures.filter((m) => m !== target),
+  ];
+  const values = Array.isArray(statusFilter)
+    ? statusFilter
+    : statusFilter
+    ? [statusFilter]
+    : [];
+  const primary = measures[0];
+
+  if (values.length > 0 && !values.includes("Completed")) {
+    const onlyPending = values.length === 1 && values[0] === "Active Pipeline";
+    const onlyCancelled = values.length === 1 && values[0] === "Cancelled / Voided";
+    const isRevMetric =
+      primary === "completed_revenue_php" ||
+      primary === "pipeline_revenue_php" ||
+      primary === "refund_or_void_php" ||
+      primary === "revenue_php";
+    if (!isRevMetric) return measures;
+    if (onlyPending) return promote("pipeline_revenue_php");
+    if (onlyCancelled) return promote("refund_or_void_php");
+    return promote("revenue_php");
+  }
+
+  if (
+    (primary === "pipeline_revenue_php" || primary === "refund_or_void_php") &&
+    measures.includes("completed_revenue_php")
+  ) {
+    return promote("completed_revenue_php");
+  }
+
+  return measures;
+}
+
 export interface OlapFilters {
   date_from?: string;
   date_to?: string;
@@ -279,7 +353,7 @@ export function normalizeToyotaForOlap(
       revenue_php: amount,
       completed_revenue_php: statusGroup === "Completed" ? amount : 0,
       pipeline_revenue_php: statusGroup === "Active Pipeline" ? amount : 0,
-      quantity: statusGroup === "Cancelled / Voided" ? 0 : 1,
+      quantity: 1,
       order_count_weight: 0,
       refund_or_void_php: statusGroup === "Cancelled / Voided" ? amount : 0,
       cost_php: null,
@@ -349,7 +423,7 @@ export function normalizeHardwareForOlap(
         revenue_php: orderTotal,
         completed_revenue_php: statusGroup === "Completed" ? orderTotal : 0,
         pipeline_revenue_php: statusGroup === "Active Pipeline" ? orderTotal : 0,
-        quantity: statusGroup === "Cancelled / Voided" ? 0 : 1,
+        quantity: 1,
         order_count_weight: 0,
         refund_or_void_php: statusGroup === "Cancelled / Voided" ? orderTotal : 0,
         cost_php: null,
@@ -398,7 +472,7 @@ export function normalizeHardwareForOlap(
         revenue_php: lineRev,
         completed_revenue_php: statusGroup === "Completed" ? lineRev : 0,
         pipeline_revenue_php: statusGroup === "Active Pipeline" ? lineRev : 0,
-        quantity: statusGroup === "Cancelled / Voided" ? 0 : qty,
+        quantity: qty,
         order_count_weight: 0,
         refund_or_void_php: statusGroup === "Cancelled / Voided" ? lineRev : 0,
         cost_php: statusGroup === "Completed" ? cost : null,
@@ -567,7 +641,7 @@ export function normalizeFoodForOlap(
         revenue_php: total,
         completed_revenue_php: statusGroup === "Completed" ? total : 0,
         pipeline_revenue_php: statusGroup === "Active Pipeline" ? total : 0,
-        quantity: statusGroup === "Cancelled / Voided" ? 0 : 1,
+        quantity: 1,
         order_count_weight: 0,
         refund_or_void_php: statusGroup === "Cancelled / Voided" ? total : 0,
         cost_php: null,
@@ -612,7 +686,7 @@ export function normalizeFoodForOlap(
         revenue_php: lineRev,
         completed_revenue_php: statusGroup === "Completed" ? lineRev : 0,
         pipeline_revenue_php: statusGroup === "Active Pipeline" ? lineRev : 0,
-        quantity: statusGroup === "Cancelled / Voided" ? 0 : qty,
+        quantity: qty,
         order_count_weight: 0,
         refund_or_void_php: statusGroup === "Cancelled / Voided" ? lineRev : 0,
         cost_php: null,
@@ -687,7 +761,7 @@ export interface PivotMatrix {
   primaryMeasure: OlapMeasureId;
   colKeys: string[];
   rows: PivotMatrixRow[];
-  colTotals: Record<string, number>;
+  colTotals: Record<string, number | null>;
   grandTotalRow: PivotMatrixRow | null;
   minCell: number;
   maxCell: number;
@@ -712,7 +786,7 @@ export function buildPivotMatrix(result: OlapQueryResult): PivotMatrix {
 
   const colKeySet = new Set<string>();
   const rowMap = new Map<string, PivotMatrixRow>();
-  const colTotals: Record<string, number> = {};
+  const colTotals: Record<string, number | null> = {};
   let grandTotalRow: PivotMatrixRow | null = null;
   let minCell = Number.POSITIVE_INFINITY;
   let maxCell = Number.NEGATIVE_INFINITY;
@@ -749,11 +823,21 @@ export function buildPivotMatrix(result: OlapQueryResult): PivotMatrix {
       continue;
     }
 
+    // Skip cross-org partial-row subtotals in cross-tab CUBE mode (e.g., "Subtotal | SUV") that duplicate detail rows.
+    if (
+      colDims.length > 0 &&
+      rowDims.length > 1 &&
+      hasRowValues &&
+      (row[rowDims[0]] === null || row[rowDims[0]] === undefined)
+    ) {
+      continue;
+    }
+
     // Pure column subtotal row (no row dims set, only col dims set)
     if (colDims.length > 0 && !hasRowValues && hasColValues) {
       const colKey = colDims.map((d) => getDimLabel(row, d)).join(" · ");
       colKeySet.add(colKey);
-      colTotals[colKey] = Number(row[primaryMeasure] ?? 0);
+      colTotals[colKey] = row[primaryMeasure] == null ? null : Number(row[primaryMeasure]);
       continue;
     }
 
@@ -850,13 +934,13 @@ export function pivotMatrixToAoa(matrix: PivotMatrix): (string | number)[][] {
   for (const r of allRows) {
     if (isCrossTab) {
       const colVals = matrix.colKeys.map((ck) =>
-        r.isGrandTotal ? (matrix.colTotals[ck] ?? 0) : (r.cells[ck] ?? 0)
+        r.isGrandTotal ? (matrix.colTotals[ck] ?? "") : (r.cells[ck] ?? "")
       );
       aoa.push([
         ...r.labels,
         ...colVals,
-        r.metrics[matrix.primaryMeasure] ?? 0,
-        r.pctOfTotal ?? 0,
+        r.metrics[matrix.primaryMeasure] ?? "",
+        r.pctOfTotal ?? "",
       ]);
     } else {
       aoa.push([

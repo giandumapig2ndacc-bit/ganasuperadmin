@@ -87,7 +87,10 @@ function MachinedTooltip({
                 </span>
               </span>
               <span className="font-mono font-semibold tabular-nums text-[#f4f7fb]">
-                {formatOlapMeasure(measureId, Number(entry.value ?? 0))}
+                {formatOlapMeasure(
+                  measureId,
+                  entry.value == null ? null : Number(entry.value)
+                )}
               </span>
             </div>
           ))}
@@ -114,9 +117,7 @@ export function OlapLinkedChart({
   const colHasTimeAxis = matrix.colDims.some((d) => ORDERED_TIME_DIMS.has(d));
 
   // Keep null-metric rows (e.g. Toyota Gross Profit without cost prices) out of the chart instead of faking ₱0.
-  const chartableRows = isCrossTab
-    ? allDetailRows.filter((r) => r.metrics[matrix.primaryMeasure] !== null)
-    : allDetailRows.filter((r) => r.metrics[matrix.primaryMeasure] !== null);
+  const chartableRows = allDetailRows.filter((r) => r.metrics[matrix.primaryMeasure] !== null);
   const omittedNullCount = allDetailRows.length - chartableRows.length;
 
   // Show latest points on time axes (up to 60 on Line charts) so 2024-2026 data is never cut off.
@@ -138,7 +139,7 @@ export function OlapLinkedChart({
     const cleanLabels = row.labels.filter(Boolean);
     const fullName = cleanLabels.join(" · ") || "All";
     const axisLabel = cleanLabels.length > 1 ? cleanLabels[cleanLabels.length - 1] : fullName;
-    const point: Record<string, string | number> = {
+    const point: Record<string, string | number | null> = {
       name: axisLabel.length > 16 ? `${axisLabel.slice(0, 15)}…` : axisLabel,
       fullName,
       rawLabel: row.labels[0] ?? fullName,
@@ -146,7 +147,8 @@ export function OlapLinkedChart({
     };
     if (isCrossTab) {
       for (const ck of seriesKeys) {
-        point[ck] = Number(row.cells[ck] ?? 0);
+        const cellVal = row.cells[ck];
+        point[ck] = chartType === "line" ? (cellVal ?? null) : Number(cellVal ?? 0);
       }
     } else {
       point[matrix.primaryMeasure] = Number(row.metrics[matrix.primaryMeasure] ?? 0);

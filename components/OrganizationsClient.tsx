@@ -64,6 +64,10 @@ export function OrganizationsClient({
   }
 
   const activeCount = organizations.filter((o) => o.status === "ACTIVE").length;
+  const liveFeeds = organizations
+    .map((o) => getLiveRowMeta(o.slug))
+    .filter((m): m is NonNullable<ReturnType<typeof getLiveRowMeta>> => m !== null);
+  const liveConnectedCount = liveFeeds.filter((m) => m.connected).length;
 
   function handleCreate(formData: FormData) {
     setError(null);
@@ -150,11 +154,17 @@ export function OrganizationsClient({
           className="animate-reveal sm:col-span-3"
           innerClassName="flex flex-col gap-1.5 p-5"
         >
-          <p className="font-mono text-[28px] font-semibold tabular-nums text-[#32d583]">
-            99.9%
+          <p
+            className={`font-mono text-[28px] font-semibold tabular-nums ${
+              liveFeeds.length > 0 && liveConnectedCount === liveFeeds.length
+                ? "text-[#32d583]"
+                : "text-[#f5a524]"
+            }`}
+          >
+            {liveConnectedCount}/{liveFeeds.length}
           </p>
           <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#91a0b7]">
-            Platform uptime
+            Live feeds online
           </p>
         </DoubleBezel>
       </section>

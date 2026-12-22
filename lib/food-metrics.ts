@@ -218,6 +218,13 @@ export function computeFoodSnapshot(
     }
   }
 
+  const productCatByName = new Map<string, string>();
+  for (const row of rawProducts) {
+    const pName = norm(row.data?.name ?? row.data?.title);
+    const pCat = (row.data?.category ?? "").trim();
+    if (pName && pCat) productCatByName.set(pName, pCat);
+  }
+
   // Overlay any completed live hm_orders from days not yet persisted in hm_daily_stats
   const CLOSED_INVALID = new Set(["cancelled", "rejected", "refunded", "voided"]);
   const OPEN_STATUSES = new Set(["received", "accepted", "preparing", "ready", "on_hold", "served"]);
@@ -225,7 +232,6 @@ export function computeFoodSnapshot(
   let liveOrderRev = 0;
   let liveOrderCount = 0;
   let liveInvalidCount = 0;
-  let allInvalidOrdersCount = 0;
   let openPipelineAmount = 0;
   let openPipelineCount = 0;
   const productAgg = new Map<string, ToyotaTopProduct>();
@@ -246,7 +252,6 @@ export function computeFoodSnapshot(
     }
 
     if (CLOSED_INVALID.has(st)) {
-      allInvalidOrdersCount += 1;
       if (!alreadyInDailyStats) liveInvalidCount += 1;
       continue;
     }
@@ -273,7 +278,9 @@ export function computeFoodSnapshot(
         0,
         Number(item.lineTotal ?? (Number(item.price ?? 0) || 0) * qty) || 0
       );
-      const cat = (item.category ?? o.category ?? "Kitchen").trim() || "Kitchen";
+      const cat =
+        (item.category ?? productCatByName.get(norm(name)) ?? o.category ?? "Kitchen").trim() ||
+        "Kitchen";
 
       const currProd = productAgg.get(name) ?? {
         name,
@@ -351,16 +358,18 @@ export function computeFoodSnapshot(
     },
   ];
 
+  const cancelledOrVoidedCount = statsVoids + liveInvalidCount;
   const stages: ToyotaPipelineStage[] =
-    orders.length > 0
+    closedDealsCount > 0 || orders.length > 0
       ? [
           {
             id: "food-stage-completed",
             organization_id: foodOrgId,
             stage_name: "Completed Orders",
-            count: orders.filter((o) => norm(o.data?.status) === "completed").length,
+            count: closedDealsCount,
             color: "#32d583",
             sort_order: 1,
+            detail: formatPhp(completedRevenue),
           },
           {
             id: "food-stage-open",
@@ -369,6 +378,7 @@ export function computeFoodSnapshot(
             count: openPipelineCount,
             color: "#60a5fa",
             sort_order: 2,
+            ...(openPipelineAmount > 0 ? { detail: formatPhp(openPipelineAmount) } : {}),
           },
           {
             id: "food-stage-res",
@@ -377,14 +387,16 @@ export function computeFoodSnapshot(
             count: reservations.length,
             color: "#f5a524",
             sort_order: 3,
+            detail: `${confirmedRes} confirmed · ${pendingRes} pending`,
           },
           {
             id: "food-stage-cancelled",
             organization_id: foodOrgId,
             stage_name: "Cancelled / Refunded",
-            count: allInvalidOrdersCount,
+            count: cancelledOrVoidedCount,
             color: "#91a0b7",
             sort_order: 4,
+            ...(statsRefundedAmount > 0 ? { detail: `${formatPhp(statsRefundedAmount)} refunded` } : {}),
           },
         ]
       : [
@@ -479,12 +491,13 @@ export function computeFoodSnapshot(
   const products: Product[] = rawProducts.map((row) => {
     const p = row.data ?? {};
     const available = p.available !== false && p.isAvailable !== false;
+    const price = Number(p.price ?? 0) || 0;
     return {
       id: `food-prod-${row.id}`,
       organization_id: foodOrgId,
       name: (p.name ?? p.title ?? row.id).trim(),
       category: (p.category ?? "Kitchen").trim() || "Kitchen",
-      unit_price_label: formatPhp(Number(p.price ?? 0) || 0),
+      unit_price_label: price > 0 ? formatPhp(price) : "Price TBD",
       availability: available ? (p.station ? `${p.station} · Available` : "Available") : "86'd",
       updated_label: fmtShortDate(p.updatedAt ?? row.updated_at ?? null),
       created_at: p.updatedAt ?? row.updated_at ?? new Date(nowMs).toISOString(),
@@ -602,7 +615,9 @@ export function computeFoodSnapshot(
     kpis,
     tableTitle: "Recent orders & bookings",
     tableColumns: ["Ref / ID", "Guest / Supplier", "Details", "Amount / Qty", "Status"],
-    records: [...orderRecords, ...reservationRecords, ...poRecords],
+    records: [...orderRecords, ...reservationRecords, ...poRecords].sort(
+      (a, b) => (Date.parse(b.created_at ?? "") || 0) - (Date.parse(a.created_at ?? "") || 0)
+    ),
     stages,
     summaryPanels,
     products,

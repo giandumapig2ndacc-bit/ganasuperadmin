@@ -271,12 +271,13 @@ export function computeHardwareSnapshot(
         ? `${p.brand} ${p.name}`
         : p.name;
 
+    const price = Number(p.price ?? 0) || 0;
     return {
       id: `hw-prod-${p.id}`,
       organization_id: hardwareOrgId,
       name: displayName,
       category: (p.category_id && catNameById.get(p.category_id)) || "Hardware",
-      unit_price_label: `${formatPhp(Number(p.price ?? 0) || 0)} / ${unit}`,
+      unit_price_label: price > 0 ? `${formatPhp(price)} / ${unit}` : "Price TBD",
       availability,
       updated_label: fmtShortDate(inv?.updated_at ?? p.updated_at),
       created_at: p.updated_at ?? new Date(nowMs).toISOString(),

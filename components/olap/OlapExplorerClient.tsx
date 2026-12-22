@@ -16,8 +16,12 @@ import {
   buildPivotMatrix,
   formatOlapMeasure,
   getOlapDimLabel,
+  getValidCompareModes,
   OLAP_DIMENSIONS,
+  OLAP_PIVOT_COL_DIMS,
   pivotMatrixToAoa,
+  reconcileStatusMeasures,
+  type OlapCompareMode,
   type OlapDimId,
   type OlapMeasureId,
   type OlapQueryConfig,
@@ -172,6 +176,15 @@ export function OlapExplorerClient({
     });
   }
 
+  function sanitizeCompare(
+    compare: OlapCompareMode | undefined,
+    rowDims: OlapDimId[],
+    colDims: OlapDimId[]
+  ): OlapCompareMode {
+    if (!compare) return "";
+    return getValidCompareModes(rowDims, colDims).includes(compare) ? compare : "";
+  }
+
   function promoteMeasure(measures: OlapMeasureId[], target: OlapMeasureId): OlapMeasureId[] {
     return [target, ...measures.filter((m) => m !== target)];
   }
@@ -184,7 +197,14 @@ export function OlapExplorerClient({
       const has = current.includes(id);
       if (has) {
         if (axis === "row_dims" && current.length <= 1) return prev;
-        return { ...prev, [axis]: current.filter((d) => d !== id) };
+        const nextRowDims = axis === "row_dims" ? current.filter((d) => d !== id) : prev.row_dims;
+        const nextColDims = axis === "col_dims" ? current.filter((d) => d !== id) : prev.col_dims;
+        return {
+          ...prev,
+          row_dims: nextRowDims,
+          col_dims: nextColDims,
+          compare: sanitizeCompare(prev.compare, nextRowDims, nextColDims),
+        };
       }
       // Never move the only remaining row dimension into columns; cross-tabs need at least one row axis.
       if (other === "row_dims" && prev.row_dims.length === 1 && prev.row_dims[0] === id) {
@@ -207,21 +227,39 @@ export function OlapExplorerClient({
           ? promoteMeasure(prev.measures, "revenue_php")
           : prev.measures;
 
+      const nextRowDims =
+        axis === "row_dims" ? [...current, id] : prev.row_dims.filter((d) => d !== id);
+      const nextColDims =
+        axis === "col_dims" ? [...current, id] : prev.col_dims.filter((d) => d !== id);
+
       return {
         ...prev,
         measures: nextMeasures,
-        [axis]: [...current, id],
-        [other]: prev[other].filter((d) => d !== id),
+        row_dims: nextRowDims,
+        col_dims: nextColDims,
+        compare: sanitizeCompare(prev.compare, nextRowDims, nextColDims),
       };
     });
   }
 
   function swapAxes() {
-    setConfig((prev) => ({
-      ...prev,
-      row_dims: prev.col_dims.length > 0 ? prev.col_dims : prev.row_dims,
-      col_dims: prev.col_dims.length > 0 ? prev.row_dims : [],
-    }));
+    if (
+      config.col_dims.length === 0 ||
+      !config.row_dims.every((d) => OLAP_PIVOT_COL_DIMS.includes(d))
+    ) {
+      return;
+    }
+    setDrillPath([]);
+    setConfig((prev) => {
+      const nextRowDims = prev.col_dims;
+      const nextColDims = prev.row_dims;
+      return {
+        ...prev,
+        row_dims: nextRowDims,
+        col_dims: nextColDims,
+        compare: sanitizeCompare(prev.compare, nextRowDims, nextColDims),
+      };
+    });
   }
 
   function toggleFilterValue(dim: OlapDimId, val: string) {
@@ -239,26 +277,10 @@ export function OlapExplorerClient({
       const nextFilters = { ...prev.filters };
       if (next.length === 0) delete nextFilters[dim];
       else nextFilters[dim] = next;
-
-      // Auto-select a matching primary metric when filtering exclusively to Pending or Cancelled orders so rows aren't ₱0.
-      let nextMeasures = prev.measures;
-      if (dim === "status_group") {
-        const onlyPending = next.length === 1 && next[0] === "Active Pipeline";
-        const onlyCancelled = next.length === 1 && next[0] === "Cancelled / Voided";
-        if (onlyPending && prev.measures[0] === "completed_revenue_php") {
-          nextMeasures = promoteMeasure(prev.measures, "pipeline_revenue_php");
-        } else if (onlyCancelled && prev.measures[0] === "completed_revenue_php") {
-          nextMeasures = promoteMeasure(prev.measures, "refund_or_void_php");
-        } else if (
-          !onlyPending &&
-          !onlyCancelled &&
-          (prev.measures[0] === "pipeline_revenue_php" || prev.measures[0] === "refund_or_void_php") &&
-          prev.measures.includes("completed_revenue_php")
-        ) {
-          nextMeasures = promoteMeasure(prev.measures, "completed_revenue_php");
-        }
-      }
-
+      const nextMeasures =
+        dim === "status_group"
+          ? reconcileStatusMeasures(prev.measures, nextFilters.status_group)
+          : prev.measures;
       return { ...prev, measures: nextMeasures, filters: nextFilters };
     });
   }
@@ -269,7 +291,13 @@ export function OlapExplorerClient({
       const nextFilters = { ...config.filters };
       for (const step of drillPath) delete nextFilters[step.dim];
       setDrillPath([]);
-      setConfig((prev) => ({ ...prev, row_dims: rootDims, filters: nextFilters }));
+      setConfig((prev) => ({
+        ...prev,
+        row_dims: rootDims,
+        compare: sanitizeCompare(prev.compare, rootDims, prev.col_dims),
+        measures: reconcileStatusMeasures(prev.measures, nextFilters.status_group),
+        filters: nextFilters,
+      }));
       return;
     }
     const targetStep = drillPath[index];
@@ -278,7 +306,13 @@ export function OlapExplorerClient({
     for (const step of removed) delete nextFilters[step.dim];
     const nextDim = OLAP_DIMENSIONS.find((d) => d.id === targetStep.dim)?.drillDownTo ?? targetStep.dim;
     setDrillPath(drillPath.slice(0, index + 1));
-    setConfig((prev) => ({ ...prev, row_dims: [nextDim], filters: nextFilters }));
+    setConfig((prev) => ({
+      ...prev,
+      row_dims: [nextDim],
+      compare: sanitizeCompare(prev.compare, [nextDim], prev.col_dims),
+      measures: reconcileStatusMeasures(prev.measures, nextFilters.status_group),
+      filters: nextFilters,
+    }));
   }
 
   function removeFilterKey(key: string) {
@@ -290,18 +324,27 @@ export function OlapExplorerClient({
     setConfig((prev) => {
       const nextFilters = { ...prev.filters };
       delete nextFilters[key];
-      return { ...prev, filters: nextFilters };
+      const nextMeasures =
+        key === "status_group"
+          ? reconcileStatusMeasures(prev.measures, nextFilters.status_group)
+          : prev.measures;
+      return { ...prev, measures: nextMeasures, filters: nextFilters };
     });
   }
 
   function clearAllFilters() {
     const rootDims = drillPath[0]?.prevRowDims;
     setDrillPath([]);
-    setConfig((prev) => ({
-      ...prev,
-      ...(rootDims ? { row_dims: rootDims } : {}),
-      filters: {},
-    }));
+    setConfig((prev) => {
+      const nextRowDims = rootDims ?? prev.row_dims;
+      return {
+        ...prev,
+        row_dims: nextRowDims,
+        compare: sanitizeCompare(prev.compare, nextRowDims, prev.col_dims),
+        measures: reconcileStatusMeasures(prev.measures, undefined),
+        filters: {},
+      };
+    });
   }
 
   function applyPreset(preset: OlapQueryConfig, label: string) {
@@ -317,12 +360,22 @@ export function OlapExplorerClient({
     }
     const nextDim = firstRowMeta.drillDownTo;
     setDrillPath((prev) => [...prev, { dim: firstRowDim, value: memberValue, prevRowDims: config.row_dims }]);
-    setConfig((prev) => ({
-      ...prev,
-      row_dims: [nextDim, ...prev.row_dims.slice(1).filter((d) => d !== nextDim)],
-      col_dims: prev.col_dims.filter((d) => d !== nextDim),
-      filters: { ...prev.filters, [firstRowDim]: [memberValue] },
-    }));
+    setConfig((prev) => {
+      const nextRowDims = [nextDim, ...prev.row_dims.slice(1).filter((d) => d !== nextDim)];
+      const nextColDims = prev.col_dims.filter((d) => d !== nextDim);
+      const nextFilters = { ...prev.filters, [firstRowDim]: [memberValue] };
+      return {
+        ...prev,
+        row_dims: nextRowDims,
+        col_dims: nextColDims,
+        compare: sanitizeCompare(prev.compare, nextRowDims, nextColDims),
+        measures:
+          firstRowDim === "status_group"
+            ? reconcileStatusMeasures(prev.measures, nextFilters.status_group)
+            : prev.measures,
+        filters: nextFilters,
+      };
+    });
   }
 
   function toggleCollapseGroup(groupLabel: string) {
@@ -440,6 +493,13 @@ export function OlapExplorerClient({
     aovTotal === 0 && showNonCompletedRev && orderCountTotal > 0
       ? Math.round((grossRevTotal / orderCountTotal) * 100) / 100
       : aovTotal;
+
+  const primaryIsRevenue =
+    config.measures[0] === "completed_revenue_php" ||
+    config.measures[0] === "revenue_php" ||
+    config.measures[0] === "pipeline_revenue_php" ||
+    config.measures[0] === "refund_or_void_php";
+  const revenueGrowthPct = primaryIsRevenue ? lastGrowthPct : null;
 
   return (
     <>
@@ -569,8 +629,8 @@ export function OlapExplorerClient({
           label={headlineRevenueLabel}
           value={formatRevenueCompact(Math.round(headlineRevenueValue * 100))}
           detail={
-            lastGrowthPct !== null
-              ? `${formatOlapMeasure("completed_revenue_php", headlineRevenueValue)} · ${lastGrowthPct >= 0 ? "+" : ""}${lastGrowthPct}% ${COMPARE_LABELS[config.compare ?? ""] ?? config.compare}`
+            revenueGrowthPct !== null
+              ? `${formatOlapMeasure("completed_revenue_php", headlineRevenueValue)} · ${revenueGrowthPct >= 0 ? "+" : ""}${revenueGrowthPct}% ${COMPARE_LABELS[config.compare ?? ""] ?? config.compare}`
               : activeFilterEntries.length > 0
               ? `${formatOlapMeasure("completed_revenue_php", headlineRevenueValue)} · ${activeFilterEntries.length} filter${activeFilterEntries.length === 1 ? "" : "s"}`
               : `${formatOlapMeasure("completed_revenue_php", headlineRevenueValue)} total`

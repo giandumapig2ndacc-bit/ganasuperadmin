@@ -39,9 +39,10 @@ export function ProductsCatalogClient({
     const hardwareSnap = hardwareLive?.connected ? hardwareLive.snapshot : null;
     const foodSnap = foodLive?.connected ? foodLive.snapshot : null;
     const skipSlugs = new Set<string>([
-      ...(toyotaSnap ? ["toyota-dealership"] : []),
-      ...(hardwareSnap ? ["hardware-services"] : []),
-      ...(foodSnap ? ["the-hungry-moon", "food-manufacturing"] : []),
+      "toyota-dealership",
+      "hardware-services",
+      "the-hungry-moon",
+      ...(foodSnap ? ["food-manufacturing"] : []),
     ]);
     return [
       ...products.filter((p) => !p.organizations?.slug || !skipSlugs.has(p.organizations.slug)),
@@ -78,9 +79,20 @@ export function ProductsCatalogClient({
 
   function renderAvailability(item: Product) {
     if (item.isLive) {
+      const lower = item.availability.toLowerCase();
+      const isOut = lower.includes("out of stock") || lower.includes("86'd") || lower.startsWith("0 ");
+      const isLow = !isOut && lower.includes("low");
+      const toneClass = isOut
+        ? "bg-red-500/10 text-red-300 ring-red-500/30"
+        : isLow
+        ? "bg-[#2e200f] text-[#f5a524] ring-[#f5a524]/30"
+        : "bg-[#0f2f25] text-[#32d583] ring-[#32d583]/25";
+      const dotClass = isOut ? "bg-red-400" : isLow ? "bg-[#f5a524]" : "bg-[#32d583]";
       return (
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-[#0f2f25] px-2.5 py-0.5 text-[11px] font-medium text-[#32d583] ring-1 ring-[#32d583]/25">
-          <span className="size-1.5 rounded-full bg-[#32d583]" />
+        <span
+          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium ring-1 ${toneClass}`}
+        >
+          <span className={`size-1.5 rounded-full ${dotClass}`} />
           {item.availability}
         </span>
       );

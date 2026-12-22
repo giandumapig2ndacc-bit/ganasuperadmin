@@ -1,3 +1,4 @@
+import { getLiveFeedMeta } from "./routing.ts";
 import type { ToyotaLiveResult, ToyotaMonthlyPoint } from "@/lib/toyota-metrics";
 import type { Organization, Product } from "@/lib/types";
 
@@ -100,7 +101,12 @@ export function computeCentralDashboardData(input: {
         : org.slug === "the-hungry-moon"
         ? foodSnap
         : null;
-    if (!liveSnap) return org;
+    if (!liveSnap) {
+      if (getLiveFeedMeta(org.slug)) {
+        return { ...org, revenue_cents: 0, customers_count: 0, closed_deals_count: 0 };
+      }
+      return org;
+    }
     return {
       ...org,
       revenue_cents: liveSnap.revenueCents,
@@ -188,9 +194,10 @@ export function computeCentralDashboardData(input: {
   const orgById = new Map(mergedOrganizations.map((o) => [o.id, o]));
   const scopedIds = new Set(scopedOrganizations.map((o) => o.id));
   const skipLocalSlugs = new Set<string>([
-    ...(toyotaSnap ? ["toyota-dealership"] : []),
-    ...(hardwareSnap ? ["hardware-services"] : []),
-    ...(foodSnap ? ["the-hungry-moon", "food-manufacturing"] : []),
+    "toyota-dealership",
+    "hardware-services",
+    "the-hungry-moon",
+    ...(foodSnap ? ["food-manufacturing"] : []),
   ]);
 
   const rawItems: Omit<TopItemStat, "pctOfTop" | "color">[] = [];
@@ -209,6 +216,29 @@ export function computeCentralDashboardData(input: {
       unitsNumeric: prod.units,
       revenuePhp: prod.revenue,
     });
+  }
+
+  // When a live food business has mostly daily-rollup history (< 3 item-level orders), show its live menu catalog items too.
+  if (includesFood && foodSnap && foodSnap.topProducts.length < 3 && foodSnap.products.length > 0) {
+    const existingFoodNames = new Set(foodSnap.topProducts.map((p) => p.name.toLowerCase()));
+    const menuCatalog = foodSnap.products
+      .filter((p) => !existingFoodNames.has(p.name.toLowerCase()))
+      .map((p) => ({ prod: p, price: parsePricePhp(p.unit_price_label) }))
+      .filter((entry) => entry.price > 0)
+      .sort((a, b) => b.price - a.price)
+      .slice(0, 6);
+    for (const { prod, price } of menuCatalog) {
+      rawItems.push({
+        id: prod.id,
+        name: prod.name,
+        category: prod.category,
+        orgName: "The Hungry Moon",
+        unitsLabel: prod.availability,
+        unitsNumeric: 1,
+        revenuePhp: price,
+        isCatalogOnly: true,
+      });
+    }
   }
 
   for (const prod of localProducts) {

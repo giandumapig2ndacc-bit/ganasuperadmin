@@ -31,7 +31,7 @@ export function RevenueOverTimeChart({
   scopedOrgName,
   unitWord = "order",
 }: RevenueOverTimeChartProps) {
-  const [activeIdx, setActiveIdx] = useState<number | null>(null);
+  const [activeMonth, setActiveMonth] = useState<string | null>(null);
 
   if (series.length === 0) {
     return (
@@ -76,7 +76,7 @@ export function RevenueOverTimeChart({
   const gridFractions = [0, 0.25, 0.5, 0.75, 1];
   const labelStep = Math.max(1, Math.ceil(bars.length / 6));
   const inspected =
-    activeIdx !== null && bars[activeIdx] ? bars[activeIdx] : bars[bars.length - 1];
+    (activeMonth ? bars.find((b) => b.month === activeMonth) : null) ?? bars[bars.length - 1];
 
   return (
     <div className="flex flex-col gap-3">
@@ -172,9 +172,9 @@ export function RevenueOverTimeChart({
                   role="button"
                   tabIndex={0}
                   aria-label={`${bar.label}: ${formatPhp(bar.revenue)}, ${bar.deals.toLocaleString("en-US")} ${bar.deals === 1 ? unitWord : `${unitWord}s`}`}
-                  onMouseEnter={() => setActiveIdx(idx)}
-                  onFocus={() => setActiveIdx(idx)}
-                  onClick={() => setActiveIdx(idx)}
+                  onMouseEnter={() => setActiveMonth(bar.month)}
+                  onFocus={() => setActiveMonth(bar.month)}
+                  onClick={() => setActiveMonth(bar.month)}
                 />
               </g>
             );

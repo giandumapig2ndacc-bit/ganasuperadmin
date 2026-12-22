@@ -56,7 +56,24 @@ export function OrgWorkspaceClient({
   const isReadOnlyLive = isLiveWorkspace;
   const isLiveOffline = isLiveWorkspace && !liveSnap;
 
-  const activeKpis = liveSnap ? liveSnap.kpis : isLiveWorkspace ? [] : organization.kpis;
+  const completedStage = stages.find((s) => /completed|closed/i.test(s.stage_name));
+  const manualKpis = organization.kpis.map((kpi) => {
+    if (/active (records|orders)/i.test(kpi.label)) {
+      return {
+        ...kpi,
+        value: records.length.toLocaleString("en-US"),
+        detail: records.length === 0 ? "No records yet" : `${records.length} recorded`,
+      };
+    }
+    if (/completed orders|closed deals/i.test(kpi.label) && completedStage) {
+      return {
+        ...kpi,
+        value: completedStage.count.toLocaleString("en-US"),
+      };
+    }
+    return kpi;
+  });
+  const activeKpis = liveSnap ? liveSnap.kpis : isLiveWorkspace ? [] : manualKpis;
   const activeTableTitle = liveSnap
     ? liveSnap.tableTitle
     : isLiveWorkspace && liveMeta

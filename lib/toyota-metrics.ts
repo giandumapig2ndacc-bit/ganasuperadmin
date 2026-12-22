@@ -330,8 +330,8 @@ export function computeToyotaSnapshot(
     },
     {
       label: "Vehicle stock",
-      value: `${reservedPct}% reserved`,
-      detail: `${readyUnits} ready · ${reservedUnits} reserved`,
+      value: `${totalUnits.toLocaleString("en-US")} ${totalUnits === 1 ? "vehicle" : "vehicles"}`,
+      detail: `${readyUnits} ready · ${reservedUnits} reserved (${reservedPct}%)`,
       icon: "warehouse",
     },
     {
@@ -424,12 +424,13 @@ export function computeToyotaSnapshot(
     const avail = unitMatch?.available ?? null;
     const availabilityLabel =
       avail !== null ? `${avail} ${avail === 1 ? "unit" : "units"}` : v.status ?? "Available";
+    const price = Number(v.price ?? 0) || 0;
     return {
       id: `toyota-veh-${v.id}`,
       organization_id: toyotaOrgId,
       name: v.year ? `Toyota ${v.model} ${v.year}` : `Toyota ${v.model}`,
       category: v.category ?? "Vehicle",
-      unit_price_label: formatPhp(Number(v.price ?? 0) || 0),
+      unit_price_label: price > 0 ? formatPhp(price) : "Price TBD",
       availability: availabilityLabel,
       updated_label: fmtShortDate(v.updated_at),
       created_at: v.updated_at ?? new Date(nowMs).toISOString(),

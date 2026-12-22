@@ -4,7 +4,9 @@ import { useState, type Dispatch, type FormEvent, type SetStateAction } from "re
 import { DoubleBezel } from "@/components/ui/DoubleBezel";
 import {
   getOlapDimLabel,
+  getValidCompareModes,
   OLAP_MEASURES,
+  OLAP_PIVOT_COL_DIMS,
   type OlapCompareMode,
   type OlapDimId,
   type OlapFacets,
@@ -14,19 +16,6 @@ import {
 } from "@/lib/olap-etl";
 
 type WorkbenchTab = "axes" | "filters" | "views";
-
-const PIVOT_COL_DIMS: OlapDimId[] = [
-  "year",
-  "quarter",
-  "month",
-  "sector",
-  "org_name",
-  "category",
-  "customer_segment",
-  "channel",
-  "payment_method",
-  "status_group",
-];
 
 const SLICE_FACETS: { dim: OlapDimId; label: string }[] = [
   { dim: "org_name", label: "Business" },
@@ -101,6 +90,12 @@ export function OlapWorkbench({
   const hasCustomTopN =
     typeof config.top_n === "number" && config.top_n !== 0 && !STANDARD_TOP_N.includes(config.top_n);
   const isCrossTab = config.col_dims.length > 0;
+  const canSwap =
+    isCrossTab && config.row_dims.every((d) => OLAP_PIVOT_COL_DIMS.includes(d));
+  const validCompareModes = getValidCompareModes(config.row_dims, config.col_dims);
+  const compareDisabled = validCompareModes.length === 0;
+  const effectiveCompare =
+    config.compare && validCompareModes.includes(config.compare) ? config.compare : "";
 
   return (
     <DoubleBezel
@@ -162,8 +157,15 @@ export function OlapWorkbench({
               <button
                 type="button"
                 onClick={onSwapAxes}
-                disabled={config.col_dims.length === 0}
-                className="cursor-pointer rounded-full bg-white/[0.05] px-2.5 py-0.5 text-[10.5px] font-medium text-[#f4f7fb] ring-1 ring-white/[0.08] transition-all duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] hover:ring-[#f5a524]/40 active:scale-[0.97] disabled:opacity-35"
+                disabled={!canSwap}
+                title={
+                  !isCrossTab
+                    ? "Add a Column field to swap axes"
+                    : !canSwap
+                    ? "Cannot move high-detail fields (Day, Week, Product, Customer) into Columns"
+                    : "Swap Group by and Columns"
+                }
+                className="cursor-pointer rounded-full bg-white/[0.05] px-2.5 py-0.5 text-[10.5px] font-medium text-[#f4f7fb] ring-1 ring-white/[0.08] transition-all duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] hover:ring-[#f5a524]/40 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-35"
               >
                 Swap ↔
               </button>
@@ -198,7 +200,7 @@ export function OlapWorkbench({
               {DIM_GROUPS.map((grp) => {
                 const list =
                   axisPicker === "col_dims"
-                    ? grp.dims.filter((d) => PIVOT_COL_DIMS.includes(d))
+                    ? grp.dims.filter((d) => OLAP_PIVOT_COL_DIMS.includes(d))
                     : grp.dims;
                 if (list.length === 0) return null;
                 return (
@@ -267,18 +269,36 @@ export function OlapWorkbench({
               id="olap-compare-mode"
               name="olap_compare_mode"
               aria-label="Growth comparison"
-              disabled={isCrossTab}
-              title={isCrossTab ? "Clear Columns to view Growth %" : "Compare against prior period"}
-              value={isCrossTab ? "" : config.compare ?? ""}
+              disabled={compareDisabled}
+              title={
+                isCrossTab
+                  ? "Clear Columns to view Growth %"
+                  : compareDisabled
+                  ? "Select a Time field (Year, Quarter, Month, Week, or Day) to view Growth %"
+                  : "Compare against prior period"
+              }
+              value={effectiveCompare}
               onChange={(e) =>
                 setConfig((prev) => ({ ...prev, compare: e.target.value as OlapCompareMode }))
               }
               className="h-[34px] min-w-0 cursor-pointer rounded-full bg-[#060c18] px-2.5 text-[11px] text-[#f4f7fb] ring-1 ring-white/[0.1] [color-scheme:dark] focus:ring-[#f5a524]/50 focus:outline-none disabled:cursor-not-allowed disabled:opacity-45"
             >
-              <option value="">{isCrossTab ? "Growth: Clear cols" : "Growth: Off"}</option>
-              <option value="MoM">Growth: Monthly %</option>
-              <option value="QoQ">Growth: Quarterly %</option>
-              <option value="YoY">Growth: Yearly %</option>
+              <option value="">
+                {isCrossTab
+                  ? "Growth: Clear cols"
+                  : compareDisabled
+                  ? "Growth: Pick time"
+                  : "Growth: Off"}
+              </option>
+              <option value="MoM" disabled={!validCompareModes.includes("MoM")}>
+                Growth: Monthly %
+              </option>
+              <option value="QoQ" disabled={!validCompareModes.includes("QoQ")}>
+                Growth: Quarterly %
+              </option>
+              <option value="YoY" disabled={!validCompareModes.includes("YoY")}>
+                Growth: Yearly %
+              </option>
             </select>
 
             <select
