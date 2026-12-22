@@ -327,8 +327,9 @@ export function createExternalRealtimeSubscriber(opts: {
   let boundOrgId: string | undefined;
 
   const hub = createToyotaBroadcastHub({
-    // Coalesce multi-table checkouts into a single external fetch per burst.
+    // Coalesce multi-table checkouts into a single external fetch per burst; keep WS warm across 50s SSE rotation.
     debounceMs: 600,
+    idleGraceMs: 10_000,
     fetchSnapshot: () => opts.fetchSnapshot(boundOrgId),
     startUpstream: (onChange, onStatus) => {
       let closed = false;

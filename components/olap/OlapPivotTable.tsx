@@ -160,7 +160,7 @@ export function OlapPivotTable({
                       >
                         {idx === 0 ? (
                           <div className="flex items-center gap-2">
-                            {isMultiRow && r.isSubtotal && (
+                            {isMultiRow && r.isSubtotal && groupKey !== "Subtotal" && (
                               <button
                                 type="button"
                                 onClick={() => onToggleCollapseGroup(groupKey)}

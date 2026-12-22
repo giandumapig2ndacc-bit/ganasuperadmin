@@ -127,9 +127,11 @@ export function DashboardLiveClient({
     dashboard.selectedOrg,
   ]);
 
-  const toyotaConnected = Boolean(toyotaLive?.connected);
-  const hardwareConnected = Boolean(hardwareLive?.connected);
-  const foodConnected = Boolean(foodLive?.connected);
+  const activeScopedSlugs = new Set(dashboard.scopedOrganizations.map((o) => o.slug));
+  const toyotaConnected = Boolean(toyotaLive?.connected) && activeScopedSlugs.has("toyota-dealership");
+  const hardwareConnected =
+    Boolean(hardwareLive?.connected) && activeScopedSlugs.has("hardware-services");
+  const foodConnected = Boolean(foodLive?.connected) && activeScopedSlugs.has("the-hungry-moon");
   const activeFeedNames = [
     ...(foodConnected ? ["Hungry Moon"] : []),
     ...(hardwareConnected ? ["Iron Stock"] : []),

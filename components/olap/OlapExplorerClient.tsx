@@ -125,13 +125,19 @@ export function OlapExplorerClient({
   const drillTargetLabel = OLAP_DIMENSIONS.find((d) => d.id === firstRowMeta?.drillDownTo)?.label;
 
   const lastGrowthPct = useMemo(() => {
-    if (!config.compare || !result?.rows) return null;
+    if (!config.compare || !result?.rows || config.col_dims.length > 0 || config.row_dims.length === 0) {
+      return null;
+    }
+    const isPureTimeAxis = config.row_dims.every(
+      (dimId) => OLAP_DIMENSIONS.find((d) => d.id === dimId)?.hierarchy === "time"
+    );
+    if (!isPureTimeAxis) return null;
     const withGrowth = result.rows.filter(
       (r) => !r.is_grand_total && !r.is_subtotal && r.growth_pct !== null && r.growth_pct !== undefined
     );
     const last = withGrowth[withGrowth.length - 1];
     return last ? Number(last.growth_pct) : null;
-  }, [config.compare, result]);
+  }, [config.compare, config.col_dims, config.row_dims, result]);
 
   const activeFilterEntries = useMemo(() => {
     const out: { key: string; label: string; values: string[] }[] = [];

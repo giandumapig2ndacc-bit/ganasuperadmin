@@ -8,6 +8,8 @@ import type { ToyotaLiveResult, ToyotaRealtimeEvent } from "@/lib/toyota-metrics
 const encoder = new TextEncoder();
 // Close cleanly before Vercel serverless timeouts so EventSource reconnects and re-validates session auth.
 const MAX_SSE_LIFETIME_MS = 50_000;
+// Reuse warm in-memory snapshot across routine 50s SSE rotations; Realtime pushes live changes immediately.
+const SSE_WARM_CACHE_MS = 300_000;
 
 function formatSse(event: string, data: unknown): Uint8Array {
   return encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
@@ -35,7 +37,7 @@ export async function handleLiveJsonResponse(
 export async function handleLiveSseResponse(
   request: Request,
   orgSlug: string,
-  getRecentSnapshot: (orgId?: string) => Promise<ToyotaLiveResult>,
+  getRecentSnapshot: (orgId?: string, maxAgeMs?: number) => Promise<ToyotaLiveResult>,
   subscribeRealtime: (
     orgId: string | undefined,
     listener: (ev: ToyotaRealtimeEvent) => void
@@ -87,6 +89,7 @@ export async function handleLiveSseResponse(
 
       cleanupFn = cleanup;
       request.signal.addEventListener("abort", cleanup, { once: true });
+      sendChunk(encoder.encode("retry: 500\n\n"));
 
       unsubscribe = subscribeRealtime(auth.orgId, (ev) => {
         if (ev.type === "status") {
@@ -99,8 +102,8 @@ export async function handleLiveSseResponse(
         }
       });
 
-      // Push initial live snapshot (reusing recent 15s cache or deduped in-flight fetch) and persist to DB cache.
-      void getRecentSnapshot(auth.orgId)
+      // Push warm snapshot on connect (reusing 5m cache across planned 50s SSE rotations) and persist to DB cache.
+      void getRecentSnapshot(auth.orgId, SSE_WARM_CACHE_MS)
         .then((initial) => {
           if (initial.connected && initial.snapshot) {
             void saveDbSnapshot(supabase, orgSlug, initial);
@@ -135,7 +138,10 @@ export async function handleLiveSseResponse(
           });
       }, 20_000);
 
-      maxLifetimeTimer = setTimeout(cleanup, MAX_SSE_LIFETIME_MS);
+      maxLifetimeTimer = setTimeout(() => {
+        sendChunk(formatSse("rotate", {}));
+        cleanup();
+      }, MAX_SSE_LIFETIME_MS);
     },
     cancel() {
       cleanupFn?.();

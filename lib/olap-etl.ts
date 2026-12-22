@@ -363,7 +363,7 @@ export function normalizeHardwareForOlap(
       0
     );
     const orderTotal = num(o.total);
-    const scale = rawLineSum > 0 && orderTotal > 0 ? orderTotal / rawLineSum : 1;
+    const scale = rawLineSum > 0 ? orderTotal / rawLineSum : 0;
 
     for (const it of items) {
       const prod = it.product_id ? prodById.get(it.product_id) : undefined;
@@ -579,7 +579,7 @@ export function normalizeFoodForOlap(
       (sum, it) => sum + num(it.lineTotal ?? num(it.price) * Math.max(1, num(it.qty ?? it.quantity ?? 1))),
       0
     );
-    const scale = rawItemSum > 0 && total > 0 ? total / rawItemSum : 1;
+    const scale = rawItemSum > 0 ? total / rawItemSum : 0;
 
     items.forEach((it, idx) => {
       const name = (it.name ?? it.productName ?? "Menu Item").trim();

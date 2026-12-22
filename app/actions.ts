@@ -300,18 +300,36 @@ export async function saveOlapViewAction(
 
   const allowedDims = new Set<string>(OLAP_DIMENSIONS.map((d) => d.id));
   const allowedMeasures = new Set<string>(OLAP_MEASURES.map((m) => m.id));
-  const rawMeasures = Array.isArray(config?.measures)
-    ? config.measures.filter((m): m is string => typeof m === "string" && allowedMeasures.has(m))
-    : [];
-  const rawRowDims = Array.isArray(config?.row_dims)
-    ? config.row_dims.filter((d): d is string => typeof d === "string" && allowedDims.has(d))
-    : [];
-  const rawColDims = Array.isArray(config?.col_dims)
-    ? config.col_dims.filter((d): d is string => typeof d === "string" && allowedDims.has(d))
-    : [];
+  const rawMeasures = Array.from(
+    new Set(
+      Array.isArray(config?.measures)
+        ? config.measures.filter((m): m is string => typeof m === "string" && allowedMeasures.has(m))
+        : []
+    )
+  );
+  const rawRowDims = Array.from(
+    new Set(
+      Array.isArray(config?.row_dims)
+        ? config.row_dims.filter((d): d is string => typeof d === "string" && allowedDims.has(d))
+        : []
+    )
+  );
+  const rowDimSet = new Set(rawRowDims);
+  const rawColDims = Array.from(
+    new Set(
+      Array.isArray(config?.col_dims)
+        ? config.col_dims.filter(
+            (d): d is string => typeof d === "string" && allowedDims.has(d) && !rowDimSet.has(d)
+          )
+        : []
+    )
+  );
 
   if (rawMeasures.length === 0 || rawRowDims.length === 0) {
     return { ok: false, error: "View must include at least one valid measure and row dimension." };
+  }
+  if (rawRowDims.length + rawColDims.length > 5) {
+    return { ok: false, error: "At most 5 total dimensions are supported per saved view." };
   }
 
   const rawFilters =

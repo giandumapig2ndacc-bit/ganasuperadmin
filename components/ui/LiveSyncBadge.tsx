@@ -85,9 +85,15 @@ export function useLiveFeed(
   useEffect(() => {
     if (!enabled) return;
 
+    let rotating = false;
     const es = new EventSource(streamUrl);
 
+    es.addEventListener("rotate", () => {
+      rotating = true;
+    });
+
     es.addEventListener("status", (event) => {
+      rotating = false;
       try {
         const parsed = JSON.parse((event as MessageEvent).data) as { status: ToyotaStreamStatus };
         setStreamStatus(parsed.status);
@@ -97,16 +103,23 @@ export function useLiveFeed(
     });
 
     es.addEventListener("snapshot", (event) => {
+      rotating = false;
       try {
         const data = JSON.parse((event as MessageEvent).data) as ToyotaLiveResult;
         setLive((prev) => mergeLiveUpdate(prev, data));
-        setStreamStatus((prev) => (!data.connected ? "offline" : prev === "offline" ? "live" : prev));
+        setStreamStatus((prev) =>
+          !data.connected ? "offline" : prev === "offline" || prev === "reconnecting" ? "live" : prev
+        );
       } catch {
         // Ignore malformed snapshot frame.
       }
     });
 
     es.onerror = () => {
+      if (rotating) {
+        rotating = false;
+        return;
+      }
       setStreamStatus((prev) => (prev === "offline" ? "offline" : "reconnecting"));
     };
 

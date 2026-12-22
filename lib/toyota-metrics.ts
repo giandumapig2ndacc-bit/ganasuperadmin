@@ -133,16 +133,28 @@ export function createToyotaBroadcastHub(deps: {
   startUpstream: (onChange: () => void, onStatus: (s: "connecting" | "live" | "reconnecting" | "offline") => void) => () => void;
   fetchSnapshot: () => Promise<ToyotaLiveResult>;
   debounceMs?: number;
+  idleGraceMs?: number;
 }) {
   const listeners = new Set<(ev: ToyotaRealtimeEvent) => void>();
   let stopUpstream: (() => void) | null = null;
   let debounceTimer: ReturnType<typeof setTimeout> | null = null;
+  let idleTimer: ReturnType<typeof setTimeout> | null = null;
   let currentStatus: "connecting" | "live" | "reconnecting" | "offline" = "connecting";
   let inflight = false;
   let rerunPending = false;
 
   const broadcast = (ev: ToyotaRealtimeEvent) => {
     for (const fn of listeners) fn(ev);
+  };
+
+  const tearDownUpstream = () => {
+    if (debounceTimer) {
+      clearTimeout(debounceTimer);
+      debounceTimer = null;
+    }
+    stopUpstream?.();
+    stopUpstream = null;
+    currentStatus = "connecting";
   };
 
   const runFetch = async () => {
@@ -184,10 +196,14 @@ export function createToyotaBroadcastHub(deps: {
 
   return {
     subscribe(listener: (ev: ToyotaRealtimeEvent) => void) {
+      if (idleTimer) {
+        clearTimeout(idleTimer);
+        idleTimer = null;
+      }
       listeners.add(listener);
       listener({ type: "status", status: currentStatus });
 
-      if (listeners.size === 1) {
+      if (!stopUpstream) {
         currentStatus = "connecting";
         stopUpstream = deps.startUpstream(scheduleRefresh, (status) => {
           currentStatus = status;
@@ -198,13 +214,15 @@ export function createToyotaBroadcastHub(deps: {
       return () => {
         listeners.delete(listener);
         if (listeners.size === 0) {
-          if (debounceTimer) {
-            clearTimeout(debounceTimer);
-            debounceTimer = null;
+          const grace = deps.idleGraceMs ?? 0;
+          if (grace > 0) {
+            idleTimer = setTimeout(() => {
+              idleTimer = null;
+              if (listeners.size === 0) tearDownUpstream();
+            }, grace);
+          } else {
+            tearDownUpstream();
           }
-          stopUpstream?.();
-          stopUpstream = null;
-          currentStatus = "connecting";
         }
       };
     },
