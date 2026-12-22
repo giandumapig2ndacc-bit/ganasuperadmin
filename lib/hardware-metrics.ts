@@ -161,7 +161,7 @@ export function computeHardwareSnapshot(
 
   const kpis: OrgKpi[] = [
     {
-      label: "Completed revenue",
+      label: "Total revenue",
       value: formatPhp(completedRevenue),
       detail: `${closedDealsCount} completed orders`,
       icon: "boxes",
@@ -169,17 +169,17 @@ export function computeHardwareSnapshot(
     {
       label: "Avg order value",
       value: formatPhp(avgDealValue),
-      detail: `${closeRatePct}% close rate across ${totalOrdersCount} orders`,
+      detail: `${closeRatePct}% completed across ${totalOrdersCount} orders`,
       icon: "gauge",
     },
     {
-      label: "Stock health",
-      value: `${healthyPct}% healthy`,
+      label: "Stock status",
+      value: `${healthyPct}% in stock`,
       detail: `${Math.round(totalUnits).toLocaleString("en-US")} units · ${lowStockCount} low stock`,
       icon: "warehouse",
     },
     {
-      label: "Open order queue",
+      label: "Pending orders",
       value: `${openPipelineCount} active`,
       detail: `${pendingOrders.length} pending · ${inProgressOrders.length} confirmed/ready`,
       icon: "shield-check",
@@ -409,12 +409,12 @@ export function computeHardwareSnapshot(
 
   const summaryPanels: OrgSummaryPanel[] = [
     {
-      title: "Inventory health",
-      body: `${Math.round(totalUnits).toLocaleString("en-US")} total units across ${rawProducts.length} SKUs • ${healthySkus} healthy • ${lowStockCount} low stock • ${outOfStockCount} out of stock.`,
+      title: "Stock summary",
+      body: `${Math.round(totalUnits).toLocaleString("en-US")} total units across ${rawProducts.length} products • ${healthySkus} in stock • ${lowStockCount} low stock • ${outOfStockCount} out of stock.`,
     },
     {
-      title: "Customers & paid ledger",
-      body: `${customers.length} customers • Open pipeline ${formatPhp(openPipelineAmount)} (${openPipelineCount} active) • ${paidTransactions.length} paid invoices (${formatPhp(paidRevenue)}).`,
+      title: "Customers & payments",
+      body: `${customers.length} customers • Pending orders ${formatPhp(openPipelineAmount)} (${openPipelineCount} active) • ${paidTransactions.length} paid invoices (${formatPhp(paidRevenue)}).`,
     },
   ];
 
@@ -434,7 +434,7 @@ export function computeHardwareSnapshot(
     reservedPct: healthyPct,
     lowStockCount,
     kpis,
-    tableTitle: "Recent orders & stock movements",
+    tableTitle: "Recent orders & stock",
     tableColumns: ["Order / Ref", "Customer / Type", "Details", "Amount / Qty", "Status"],
     records: [...recentOrderRecords, ...recentMovementRecords],
     stages,

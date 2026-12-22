@@ -99,13 +99,13 @@ export function ProductsCatalogClient({
     <>
       <header className="animate-reveal flex flex-col gap-2">
         <span className="w-fit rounded-full bg-[#2e200f] px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#f5a524] ring-1 ring-[#f5a524]/25">
-          Cross-org catalog
+          Product catalog
         </span>
         <h1 className="text-[28px] font-semibold tracking-[-0.03em] text-[#f4f7fb] sm:text-[34px]">
-          Consolidated Products
+          All Products
         </h1>
         <p className="text-[14px] font-normal text-[#91a0b7]">
-          Cross-organization catalog of products and services
+          Every product and service across all businesses
         </p>
       </header>
 
@@ -133,10 +133,10 @@ export function ProductsCatalogClient({
             name="organization"
             value={orgFilter}
             onChange={(e) => setOrgFilter(e.target.value)}
-            aria-label="Filter by organization"
+            aria-label="Filter by business"
             className="h-[44px] w-full cursor-pointer appearance-none rounded-full bg-[#0a1322] pl-4 pr-10 text-[12.5px] font-medium text-[#f4f7fb] ring-1 ring-white/[0.08] transition-all duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] hover:ring-white/[0.18] focus:ring-[#f5a524]/60 focus:outline-none sm:w-auto"
           >
-            <option value="ALL">All organizations</option>
+            <option value="ALL">All businesses</option>
             {organizations.map((org) => (
               <option key={org.id} value={org.id}>
                 {org.name}
@@ -207,7 +207,7 @@ export function ProductsCatalogClient({
             <thead>
               <tr className="bg-white/[0.03] text-[10px] font-semibold uppercase tracking-[0.14em] text-[#91a0b7]">
                 <th className="px-4 py-3">Product / service</th>
-                <th className="px-4 py-3">Organization</th>
+                <th className="px-4 py-3">Business</th>
                 <th className="px-4 py-3">Category</th>
                 <th className="px-4 py-3">Unit price</th>
                 <th className="px-4 py-3">Availability</th>

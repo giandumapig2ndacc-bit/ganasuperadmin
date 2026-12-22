@@ -166,16 +166,16 @@ export function OlapLinkedChart({
         <div className="flex flex-col gap-1">
           <div className="flex flex-wrap items-center gap-2">
             <span className="rounded-full bg-[#0f2f25] px-2.5 py-0.5 text-[9.5px] font-semibold uppercase tracking-[0.2em] text-[#32d583] ring-1 ring-[#32d583]/25">
-              Linked canvas
+              Chart View
             </span>
             {canDrill && drillTargetLabel && (
               <span className="rounded-full bg-white/[0.04] px-2.5 py-0.5 text-[10.5px] text-[#91a0b7] ring-1 ring-white/[0.07]">
                 {chartType === "line"
-                  ? "Click point to drill"
+                  ? "Click a point to view by"
                   : chartType === "pie"
-                  ? "Click slice to drill"
-                  : "Click bar to drill"}{" "}
-                → {drillTargetLabel}
+                  ? "Click a slice to view by"
+                  : "Click a bar to view by"}{" "}
+                {drillTargetLabel}
               </span>
             )}
           </div>
@@ -211,7 +211,7 @@ export function OlapLinkedChart({
 
       {chartData.length === 0 ? (
         <div className="flex min-h-[300px] flex-1 items-center justify-center rounded-[16px] bg-[#060c18] text-[12.5px] text-[#607089] ring-1 ring-white/[0.06]">
-          No chartable rows match the active slice &amp; dice filters.
+          No data matches your current filters.
         </div>
       ) : (
         <div className="relative min-h-[320px] flex-1 rounded-[16px] bg-[#060c18] p-4 ring-1 ring-white/[0.06] shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">

@@ -326,7 +326,7 @@ export function computeFoodSnapshot(
 
   const kpis: OrgKpi[] = [
     {
-      label: "Cumulative revenue",
+      label: "Total revenue",
       value: formatPhp(completedRevenue),
       detail: `${closedDealsCount.toLocaleString("en-US")} orders · ${dailyStats.length.toLocaleString("en-US")} days`,
       icon: "boxes",
@@ -338,14 +338,14 @@ export function computeFoodSnapshot(
       icon: "gauge",
     },
     {
-      label: "Procurement",
-      value: `${receivedPos} POs received`,
+      label: "Supplier orders",
+      value: `${receivedPos} received`,
       detail: `${formatPhp(wastageCost)} wastage across ${wastage.length} logs`,
       icon: "warehouse",
     },
     {
       label: "Bookings & shifts",
-      value: `${reservations.length} reservations`,
+      value: `${reservations.length} bookings`,
       detail: `${pendingRes} pending · ${shifts.length} shifts active`,
       icon: "shield-check",
     },
@@ -365,7 +365,7 @@ export function computeFoodSnapshot(
           {
             id: "food-stage-open",
             organization_id: foodOrgId,
-            stage_name: "Active Kitchen Queue",
+            stage_name: "In Progress",
             count: openPipelineCount,
             color: "#60a5fa",
             sort_order: 2,
@@ -575,12 +575,12 @@ export function computeFoodSnapshot(
 
   const summaryPanels: OrgSummaryPanel[] = [
     {
-      title: "Latest day & kitchen pulse",
+      title: "Latest daily summary",
       body: `${settings?.branch ?? "BGC Flagship"} • Latest (${latestDate}): ${formatPhp(latestRev)} (${latestOrders} orders) • Tips ${formatPhp(latestTips)} • Refunds ${formatPhp(latestRefunds)} • Food cost ${latestFoodCost}%.`,
     },
     {
-      title: "Customers & procurement",
-      body: `${customers.length} CRM profiles (${vipCount} VIP) • ${activePromos} active promos • ${receivedPos}/${purchaseOrders.length} POs received • Cumulative refunds ${formatPhp(statsRefundedAmount)}.`,
+      title: "Customers & supplies",
+      body: `${customers.length} customers (${vipCount} VIP) • ${activePromos} active promos • ${receivedPos}/${purchaseOrders.length} supplier orders received • Total refunds ${formatPhp(statsRefundedAmount)}.`,
     },
   ];
 
@@ -600,7 +600,7 @@ export function computeFoodSnapshot(
     reservedPct: reservations.length > 0 ? Math.round((confirmedRes / reservations.length) * 100) : 0,
     lowStockCount: wastage.length,
     kpis,
-    tableTitle: "Live orders, bookings & POs",
+    tableTitle: "Recent orders & bookings",
     tableColumns: ["Ref / ID", "Guest / Supplier", "Details", "Amount / Qty", "Status"],
     records: [...orderRecords, ...reservationRecords, ...poRecords],
     stages,

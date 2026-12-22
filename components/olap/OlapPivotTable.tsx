@@ -53,18 +53,18 @@ export function OlapPivotTable({
             {loading && (
               <span className="inline-flex items-center gap-1.5 rounded-full bg-[#2e200f] px-2.5 py-0.5 font-mono text-[10px] text-[#f5a524] ring-1 ring-[#f5a524]/30">
                 <span className="size-1.5 animate-pulse rounded-full bg-[#f5a524]" />
-                Querying cube…
+                Updating…
               </span>
             )}
           </div>
           <h2 className="text-[18px] font-semibold tracking-[-0.02em] text-[#f4f7fb]">
-            OLAP Pivot Matrix
+            Sales Summary Table
           </h2>
         </div>
 
         {heatmap && (
           <div className="flex items-center gap-2 rounded-full bg-[#060c18] px-3 py-1.5 text-[10px] text-[#91a0b7] ring-1 ring-white/[0.07]">
-            <span>Heatmap</span>
+            <span>Color Scale</span>
             <span className="flex items-center gap-0.5">
               {[0.08, 0.16, 0.24, 0.34].map((op) => (
                 <span
@@ -82,7 +82,7 @@ export function OlapPivotTable({
       <div className="max-h-[560px] overflow-auto rounded-[16px] bg-[#060c18] ring-1 ring-white/[0.07] shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] [scrollbar-color:rgba(255,255,255,0.14)_transparent] [scrollbar-width:thin]">
         {!matrix || (matrix.rows.length === 0 && !matrix.grandTotalRow) ? (
           <p className="px-4 py-14 text-center text-[13px] text-[#607089]">
-            No rows match your current slice &amp; dice filters.
+            No sales match your current filters.
           </p>
         ) : (
           <table className="w-full min-w-[700px] border-collapse text-left">
@@ -108,7 +108,7 @@ export function OlapPivotTable({
                       </th>
                     ))}
                     <th className="px-4 py-3.5 text-right text-[#f4f7fb]">Total</th>
-                    <th className="px-4 py-3.5 text-right">% Share</th>
+                    <th className="px-4 py-3.5 text-right">Share %</th>
                   </>
                 ) : (
                   <>
@@ -120,9 +120,17 @@ export function OlapPivotTable({
                         {OLAP_MEASURES.find((x) => x.id === m)?.shortLabel ?? m}
                       </th>
                     ))}
-                    <th className="px-4 py-3.5 text-right">% Share</th>
-                    <th className="px-4 py-3.5 text-right">Running</th>
-                    {compare && <th className="px-4 py-3.5 text-right">{compare}</th>}
+                    <th className="px-4 py-3.5 text-right">Share %</th>
+                    <th className="px-4 py-3.5 text-right">Running Total</th>
+                    {compare && (
+                      <th className="px-4 py-3.5 text-right">
+                        {compare === "MoM"
+                          ? "Monthly %"
+                          : compare === "QoQ"
+                          ? "Quarterly %"
+                          : "Yearly %"}
+                      </th>
+                    )}
                   </>
                 )}
               </tr>

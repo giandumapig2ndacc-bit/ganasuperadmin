@@ -29,8 +29,8 @@ const PIVOT_COL_DIMS: OlapDimId[] = [
 ];
 
 const SLICE_FACETS: { dim: OlapDimId; label: string }[] = [
-  { dim: "org_name", label: "Organization" },
-  { dim: "sector", label: "Sector" },
+  { dim: "org_name", label: "Business" },
+  { dim: "sector", label: "Industry" },
   { dim: "status_group", label: "Status" },
   { dim: "category", label: "Category" },
   { dim: "channel", label: "Channel" },
@@ -40,9 +40,9 @@ const SLICE_FACETS: { dim: OlapDimId; label: string }[] = [
 
 const DIM_GROUPS: { label: string; dims: OlapDimId[] }[] = [
   { label: "Time", dims: ["year", "quarter", "month", "week", "day", "weekday"] },
-  { label: "Catalog & Org", dims: ["sector", "org_name", "category", "sub_group", "item_name"] },
+  { label: "Business & Product", dims: ["sector", "org_name", "category", "sub_group", "item_name"] },
   {
-    label: "Customer & Ops",
+    label: "Customer & Order",
     dims: ["customer_segment", "customer_name", "channel", "payment_method", "status_group", "raw_status"],
   },
 ];
@@ -103,9 +103,9 @@ export function OlapWorkbench({
       <div className="grid grid-cols-3 gap-1 rounded-full bg-[#060c18] p-1 ring-1 ring-white/[0.08] shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
         {(
           [
-            ["axes", "Axes"],
-            ["filters", `Slice${activeFilterCount ? ` (${activeFilterCount})` : ""}`],
-            ["views", `Views${savedViews.length ? ` (${savedViews.length})` : ""}`],
+            ["axes", "Layout"],
+            ["filters", `Filters${activeFilterCount ? ` (${activeFilterCount})` : ""}`],
+            ["views", `Saved${savedViews.length ? ` (${savedViews.length})` : ""}`],
           ] as const
         ).map(([tabId, label]) => (
           <button
@@ -137,7 +137,7 @@ export function OlapWorkbench({
                       : "text-[#91a0b7] hover:text-[#f4f7fb]"
                   }`}
                 >
-                  Rows ({config.row_dims.length})
+                  Group by ({config.row_dims.length})
                 </button>
                 <button
                   type="button"
@@ -148,7 +148,7 @@ export function OlapWorkbench({
                       : "text-[#91a0b7] hover:text-[#f4f7fb]"
                   }`}
                 >
-                  Cols ({config.col_dims.length})
+                  Columns ({config.col_dims.length})
                 </button>
               </div>
               <button
@@ -227,7 +227,7 @@ export function OlapWorkbench({
 
           <div className="flex flex-col gap-1.5">
             <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#91a0b7]">
-              Measures <span className="text-[#607089]">(first drives chart &amp; heatmap)</span>
+              Metrics <span className="text-[#607089]">(first drives chart)</span>
             </span>
             <div className="flex flex-wrap gap-1.5">
               {OLAP_MEASURES.map((m) => {
@@ -258,23 +258,23 @@ export function OlapWorkbench({
             <select
               id="olap-compare-mode"
               name="olap_compare_mode"
-              aria-label="Period comparison"
+              aria-label="Growth comparison"
               value={config.compare ?? ""}
               onChange={(e) =>
                 setConfig((prev) => ({ ...prev, compare: e.target.value as OlapCompareMode }))
               }
               className="h-[34px] min-w-0 cursor-pointer rounded-full bg-[#060c18] px-2.5 text-[11px] text-[#f4f7fb] ring-1 ring-white/[0.1] [color-scheme:dark] focus:ring-[#f5a524]/50 focus:outline-none"
             >
-              <option value="">Compare: Off</option>
-              <option value="MoM">Compare: MoM %</option>
-              <option value="QoQ">Compare: QoQ %</option>
-              <option value="YoY">Compare: YoY %</option>
+              <option value="">Growth: Off</option>
+              <option value="MoM">Growth: Monthly %</option>
+              <option value="QoQ">Growth: Quarterly %</option>
+              <option value="YoY">Growth: Yearly %</option>
             </select>
 
             <select
               id="olap-top-n"
               name="olap_top_n"
-              aria-label="Top or bottom rows"
+              aria-label="Show top or lowest rows"
               value={config.top_n ?? ""}
               onChange={(e) =>
                 setConfig((prev) => ({
@@ -284,16 +284,16 @@ export function OlapWorkbench({
               }
               className="h-[34px] min-w-0 cursor-pointer rounded-full bg-[#060c18] px-2.5 text-[11px] text-[#f4f7fb] ring-1 ring-white/[0.1] [color-scheme:dark] focus:ring-[#f5a524]/50 focus:outline-none"
             >
-              <option value="">Limit: All</option>
+              <option value="">Show: All</option>
               {hasCustomTopN && (
                 <option value={String(config.top_n)}>
-                  {config.top_n! > 0 ? `Top ${config.top_n}` : `Bottom ${Math.abs(config.top_n!)}`}
+                  {config.top_n! > 0 ? `Top ${config.top_n}` : `Lowest ${Math.abs(config.top_n!)}`}
                 </option>
               )}
               <option value="5">Top 5</option>
               <option value="10">Top 10</option>
               <option value="20">Top 20</option>
-              <option value="-5">Bottom 5</option>
+              <option value="-5">Lowest 5</option>
             </select>
 
             <button
@@ -310,7 +310,7 @@ export function OlapWorkbench({
                   : "bg-[#060c18] text-[#91a0b7] ring-white/[0.08] hover:text-[#f4f7fb]"
               }`}
             >
-              {config.mode === "cube" ? "Mode: CUBE" : "Mode: ROLLUP"}
+              {config.mode === "cube" ? "Totals: All" : "Totals: Summary"}
             </button>
 
             <button
@@ -322,7 +322,7 @@ export function OlapWorkbench({
                   : "bg-[#060c18] text-[#91a0b7] ring-white/[0.08] hover:text-[#f4f7fb]"
               }`}
             >
-              Heatmap: {config.heatmap ? "ON" : "OFF"}
+              Color Scale: {config.heatmap ? "ON" : "OFF"}
             </button>
           </div>
         </div>
@@ -395,7 +395,7 @@ export function OlapWorkbench({
 
           <div className="flex max-h-[175px] flex-1 flex-wrap content-start gap-1.5 overflow-y-auto rounded-[14px] bg-[#060c18] p-3 ring-1 ring-white/[0.06] [scrollbar-color:rgba(255,255,255,0.14)_transparent] [scrollbar-width:thin]">
             {visibleFacetValues.length === 0 ? (
-              <p className="text-[11.5px] text-[#607089]">No facet values available.</p>
+              <p className="text-[11.5px] text-[#607089]">No filter options available.</p>
             ) : (
               visibleFacetValues.slice(0, 32).map((val) => {
                 const curr = config.filters[activeFacetDim];
@@ -439,8 +439,8 @@ export function OlapWorkbench({
               value={viewName}
               onChange={(e) => onViewNameChange(e.target.value)}
               maxLength={80}
-              placeholder="Name current view..."
-              aria-label="Saved view name"
+              placeholder="Name this report..."
+              aria-label="Saved report name"
               className="h-[36px] min-w-0 flex-1 rounded-full bg-[#060c18] px-3.5 text-[12px] text-[#f4f7fb] placeholder-[#607089] ring-1 ring-white/[0.1] focus:ring-[#f5a524]/60 focus:outline-none"
             />
             <button
@@ -455,8 +455,8 @@ export function OlapWorkbench({
           <div className="flex max-h-[250px] flex-1 flex-col gap-1.5 overflow-y-auto pr-0.5 [scrollbar-color:rgba(255,255,255,0.14)_transparent] [scrollbar-width:thin]">
             {savedViews.length === 0 ? (
               <p className="rounded-[14px] bg-[#060c18] p-4 text-[12px] leading-relaxed text-[#607089] ring-1 ring-white/[0.06]">
-                No saved presets yet. Arrange rows, columns, and filters, then save a view for
-                instant one-click recall.
+                No saved reports yet. Choose your layout and filters, then save it for one-click
+                access.
               </p>
             ) : (
               savedViews.map((v) => (

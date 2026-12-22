@@ -317,27 +317,27 @@ export function computeToyotaSnapshot(
 
   const kpis: OrgKpi[] = [
     {
-      label: "Completed revenue",
+      label: "Total revenue",
       value: formatPhp(completedRevenue),
-      detail: `${closedDealsCount} completed transactions`,
+      detail: `${closedDealsCount} completed sales`,
       icon: "boxes",
     },
     {
-      label: "Avg deal value",
+      label: "Avg sale value",
       value: formatPhp(avgDealValue),
-      detail: `${closeRatePct}% close rate across ${totalSalesCount} deals`,
+      detail: `${closeRatePct}% completed across ${totalSalesCount} sales`,
       icon: "gauge",
     },
     {
-      label: "Unit allocation",
+      label: "Vehicle stock",
       value: `${reservedPct}% reserved`,
       detail: `${readyUnits} ready · ${reservedUnits} reserved`,
       icon: "warehouse",
     },
     {
-      label: "Test-drive queue",
+      label: "Test drives",
       value: `${confirmedDrives} active`,
-      detail: `${completedDrives} completed · ${rescheduleDrives} reschedule`,
+      detail: `${completedDrives} completed · ${rescheduleDrives} rescheduled`,
       icon: "shield-check",
     },
   ];
@@ -514,12 +514,12 @@ export function computeToyotaSnapshot(
 
   const summaryPanels: OrgSummaryPanel[] = [
     {
-      title: "Inventory health",
-      body: `${totalUnits} total units across ${vehicles.length} models • ${readyUnits} ready • ${reservedUnits} reserved • ${lowStockCount} low-stock models.`,
+      title: "Stock summary",
+      body: `${totalUnits} total vehicles across ${vehicles.length} models • ${readyUnits} ready • ${reservedUnits} reserved • ${lowStockCount} low-stock models.`,
     },
     {
-      title: "Customers & service queue",
-      body: `${customers.length} customers (${activeCustomers} active, ${newCustomers} new, ${followUpCustomers} follow-up) • Open pipeline ${formatPhp(openPipelineAmount)} (${openPipelineCount} active) • ${inquiries.length} inquiries (${completedInquiries} completed).`,
+      title: "Customers & inquiries",
+      body: `${customers.length} customers (${activeCustomers} active, ${newCustomers} new, ${followUpCustomers} follow-up) • Pending sales ${formatPhp(openPipelineAmount)} (${openPipelineCount} active) • ${inquiries.length} inquiries (${completedInquiries} completed).`,
     },
   ];
 

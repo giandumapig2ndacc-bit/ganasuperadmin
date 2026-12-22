@@ -192,14 +192,14 @@ export function LiveSyncBadge({
     ? `${prefix}Reconnecting...`
     : streamStatus === "connecting"
     ? `${prefix}Connecting · ${timeLabel}`
-    : `${prefix}Realtime · ${timeLabel}`;
+    : `${prefix}Live · ${timeLabel}`;
 
   const isHealthy = live.connected && !isStaleCache && streamStatus === "live";
 
   return (
     <div className="flex flex-wrap items-center gap-2">
       <span
-        title={live.error ?? "Subscribed to live Supabase Realtime stream (zero polling)"}
+        title={live.error ?? "Connected to live updates"}
         className={`inline-flex min-h-[34px] items-center gap-2 whitespace-nowrap rounded-full px-3 py-1.5 text-[11px] font-medium ring-1 ${
           isHealthy
             ? "bg-[#0f2f25] text-[#32d583] ring-[#32d583]/30"

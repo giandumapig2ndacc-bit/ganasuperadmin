@@ -139,17 +139,17 @@ export function DashboardLiveClient({
   ];
   const liveSubtitle =
     activeFeedNames.length > 0
-      ? `Cross-organization performance • ${activeFeedNames.join(", ")} live`
-      : "Cross-organization performance";
+      ? `All businesses • ${activeFeedNames.join(", ")} live`
+      : "All businesses";
 
   const isToyotaScoped = selectedOrgSlug === "toyota-dealership";
   const closeRateDetail =
     selectedOrgSlug === "the-hungry-moon" && dashboard.foodCloseRatePct !== null
-      ? `${dashboard.foodCloseRatePct}% order completion`
+      ? `${dashboard.foodCloseRatePct}% completed`
       : selectedOrgSlug === "hardware-services" && dashboard.hardwareCloseRatePct !== null
-      ? `${dashboard.hardwareCloseRatePct}% Iron Stock close rate`
+      ? `${dashboard.hardwareCloseRatePct}% completed`
       : isToyotaScoped && dashboard.toyotaCloseRatePct !== null
-      ? `${dashboard.toyotaCloseRatePct}% Toyota close rate`
+      ? `${dashboard.toyotaCloseRatePct}% completed`
       : activeFeedNames.length > 0
       ? `Across ${activeFeedNames.length} live ${activeFeedNames.length === 1 ? "business" : "businesses"}`
       : "Completed orders";
@@ -176,7 +176,7 @@ export function DashboardLiveClient({
       <header className="animate-reveal flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.06] pb-4">
           <span className="w-fit rounded-full bg-[#2e200f] px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#f5a524] ring-1 ring-[#f5a524]/25">
-            Executive overview
+            Overview
           </span>
 
           <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
@@ -185,12 +185,12 @@ export function DashboardLiveClient({
                 id="dashboard-org-scope"
                 name="organization"
                 autoComplete="off"
-                aria-label="Filter dashboard by organization"
+                aria-label="Filter dashboard by business"
                 value={selectedOrgSlug}
                 onChange={(e) => handleOrgChange(e.target.value)}
                 className="h-[34px] w-full cursor-pointer appearance-none rounded-full bg-[#0a1322] pl-3.5 pr-9 text-[12px] font-medium text-[#f4f7fb] ring-1 ring-white/[0.1] transition-colors hover:ring-[#f5a524]/40 focus:ring-[#f5a524]/60 focus:outline-none sm:w-auto"
               >
-                <option value="ALL">All organizations</option>
+                <option value="ALL">All businesses</option>
                 {dashboard.mergedOrganizations.map((org) => (
                   <option key={org.id} value={org.slug}>
                     {org.name}
@@ -283,7 +283,7 @@ export function DashboardLiveClient({
           </h1>
           <p className="text-[13.5px] font-normal text-[#91a0b7] sm:text-[14px]">
             {dashboard.selectedOrg
-              ? `Scoped performance for ${dashboard.selectedOrg.name}`
+              ? `Showing ${dashboard.selectedOrg.name}`
               : liveSubtitle}
           </p>
         </div>
@@ -294,41 +294,41 @@ export function DashboardLiveClient({
         <KpiCard
           featured
           delayMs={50}
-          label={dashboard.selectedOrg ? `${dashboard.selectedOrg.name} revenue` : "Group revenue"}
+          label={dashboard.selectedOrg ? `${dashboard.selectedOrg.name} revenue` : "Total revenue"}
           value={formatRevenueCompact(dashboard.groupRevenueCents)}
           detail={`${formatPhp(dashboard.exactRevenuePhp)} total`}
           icon="peso-sign"
         />
         <KpiCard
           delayMs={100}
-          label={isToyotaScoped ? "Closed sales" : "Completed orders"}
+          label={isToyotaScoped ? "Completed sales" : "Completed orders"}
           value={dashboard.closedDeals.toLocaleString("en-US")}
           detail={closeRateDetail}
           icon="check-circle"
         />
         <KpiCard
           delayMs={150}
-          label="Tracked customers"
+          label="Total customers"
           value={dashboard.customers.toLocaleString("en-US")}
           detail={
-            dashboard.selectedOrg ? dashboard.selectedOrg.tagline : "CRM & buyer accounts"
+            dashboard.selectedOrg ? dashboard.selectedOrg.tagline : "Across active businesses"
           }
           icon="users"
         />
         {dashboard.selectedOrg ? (
           <KpiCard
             delayMs={200}
-            label={isToyotaScoped ? "Average deal value" : "Average order value"}
+            label={isToyotaScoped ? "Average sale value" : "Average order value"}
             value={formatPhp(Math.round(dashboard.avgDealCents / 100))}
-            detail={isToyotaScoped ? "Per closed sale" : "Per completed order"}
+            detail={isToyotaScoped ? "Per completed sale" : "Per completed order"}
             icon="gauge"
           />
         ) : (
           <KpiCard
             delayMs={200}
-            label="Active pipeline"
+            label="Pending orders"
             value={pipelineValueLabel}
-            detail={`${dashboard.activePipelineCount.toLocaleString("en-US")} open orders & deals`}
+            detail={`${dashboard.activePipelineCount.toLocaleString("en-US")} in progress`}
             icon="gauge"
           />
         )}
@@ -381,7 +381,7 @@ export function DashboardLiveClient({
                   onClick={() => handleOrgChange("ALL")}
                   className="cursor-pointer rounded-full bg-white/[0.04] px-3 py-1.5 text-[11px] font-medium text-[#f5a524] ring-1 ring-[#f5a524]/30 hover:bg-white/[0.08]"
                 >
-                  Reset scope
+                  Show all
                 </button>
               )}
             </div>
@@ -413,13 +413,13 @@ export function DashboardLiveClient({
         >
           <div>
             <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#32d583]">
-              Contribution
+              Share
             </p>
             <h2 className="mt-1 text-[17px] font-semibold tracking-[-0.01em] text-[#f4f7fb]">
-              Revenue by organization
+              Revenue by business
             </h2>
             <p className="mt-0.5 text-[11.5px] text-[#91a0b7]">
-              Select a segment or org to filter dashboard
+              Select a business to filter the dashboard
             </p>
           </div>
 
@@ -490,7 +490,7 @@ export function DashboardLiveClient({
             {dashboard.topItems.length === 0 && (
               <p className="py-6 text-center text-[12px] text-[#607089]">
                 {selectedOrgSlug === "the-hungry-moon"
-                  ? "Item-level dish sales appear once live orders sync to hm_orders."
+                  ? "Item-level dish sales appear once live orders sync."
                   : "No items recorded for this filter."}
               </p>
             )}
@@ -594,10 +594,10 @@ export function DashboardLiveClient({
           <div className="flex flex-col gap-3">
             <div>
               <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#32d583]">
-                Quick insights
+                Highlights
               </p>
               <h2 className="mt-1 text-[16px] font-semibold tracking-[-0.01em] text-[#f4f7fb]">
-                Performance highlights
+                Top performers
               </h2>
             </div>
 
@@ -605,7 +605,7 @@ export function DashboardLiveClient({
               {dashboard.highlights.leadingOrg && (
                 <div className="rounded-[12px] bg-[#060c18] px-3.5 py-2.5 ring-1 ring-white/[0.05]">
                   <p className="text-[10px] uppercase tracking-[0.14em] text-[#607089]">
-                    Leading organization
+                    Top business
                   </p>
                   <p className="mt-0.5 text-[13px] font-semibold text-[#f4f7fb]">
                     {dashboard.highlights.leadingOrg.name}
@@ -620,7 +620,7 @@ export function DashboardLiveClient({
               {dashboard.highlights.leadingCategory && (
                 <div className="rounded-[12px] bg-[#060c18] px-3.5 py-2.5 ring-1 ring-white/[0.05]">
                   <p className="text-[10px] uppercase tracking-[0.14em] text-[#607089]">
-                    Leading category
+                    Top category
                   </p>
                   <p className="mt-0.5 text-[13px] font-semibold text-[#f4f7fb]">
                     {dashboard.highlights.leadingCategory.category}
@@ -634,7 +634,7 @@ export function DashboardLiveClient({
               {dashboard.highlights.bestSellingItem && (
                 <div className="rounded-[12px] bg-[#060c18] px-3.5 py-2.5 ring-1 ring-white/[0.05]">
                   <p className="text-[10px] uppercase tracking-[0.14em] text-[#607089]">
-                    Top-performing item
+                    Best seller
                   </p>
                   <p className="mt-0.5 truncate text-[13px] font-semibold text-[#f4f7fb]">
                     {dashboard.highlights.bestSellingItem.name}

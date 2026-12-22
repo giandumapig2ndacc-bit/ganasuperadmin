@@ -56,29 +56,29 @@ export const OLAP_DIMENSIONS: OlapDimMeta[] = [
   { id: "month", label: "Month", hierarchy: "time", drillDownTo: "week" },
   { id: "week", label: "Week", hierarchy: "time", drillDownTo: "day" },
   { id: "day", label: "Day", hierarchy: "time" },
-  { id: "weekday", label: "Weekday", hierarchy: "time" },
-  { id: "sector", label: "Sector", hierarchy: "catalog", drillDownTo: "org_name" },
-  { id: "org_name", label: "Organization", hierarchy: "catalog", drillDownTo: "category" },
+  { id: "weekday", label: "Day of Week", hierarchy: "time" },
+  { id: "sector", label: "Industry", hierarchy: "catalog", drillDownTo: "org_name" },
+  { id: "org_name", label: "Business", hierarchy: "catalog", drillDownTo: "category" },
   { id: "category", label: "Category", hierarchy: "catalog", drillDownTo: "sub_group" },
-  { id: "sub_group", label: "Sub-group", hierarchy: "catalog", drillDownTo: "item_name" },
-  { id: "item_name", label: "Product / Item", hierarchy: "catalog" },
-  { id: "customer_segment", label: "Customer Segment", hierarchy: "customer", drillDownTo: "customer_name" },
+  { id: "sub_group", label: "Brand / Group", hierarchy: "catalog", drillDownTo: "item_name" },
+  { id: "item_name", label: "Product", hierarchy: "catalog" },
+  { id: "customer_segment", label: "Customer Type", hierarchy: "customer", drillDownTo: "customer_name" },
   { id: "customer_name", label: "Customer", hierarchy: "customer" },
-  { id: "channel", label: "Channel", hierarchy: "channel", drillDownTo: "payment_method" },
+  { id: "channel", label: "Sales Channel", hierarchy: "channel", drillDownTo: "payment_method" },
   { id: "payment_method", label: "Payment Method", hierarchy: "channel" },
-  { id: "status_group", label: "Status Group", hierarchy: "status", drillDownTo: "raw_status" },
-  { id: "raw_status", label: "Raw Status", hierarchy: "status" },
+  { id: "status_group", label: "Order Status", hierarchy: "status", drillDownTo: "raw_status" },
+  { id: "raw_status", label: "Exact Status", hierarchy: "status" },
 ];
 
 export const OLAP_MEASURES: OlapMeasureMeta[] = [
-  { id: "completed_revenue_php", label: "Completed Revenue", shortLabel: "Completed Rev", format: "php" },
-  { id: "revenue_php", label: "Gross Revenue", shortLabel: "Gross Rev", format: "php" },
-  { id: "pipeline_revenue_php", label: "Active Pipeline", shortLabel: "Pipeline", format: "php" },
+  { id: "completed_revenue_php", label: "Completed Revenue", shortLabel: "Revenue", format: "php" },
+  { id: "revenue_php", label: "Total Sales (All)", shortLabel: "All Sales", format: "php" },
+  { id: "pipeline_revenue_php", label: "Pending Sales", shortLabel: "Pending", format: "php" },
   { id: "order_count", label: "Orders", shortLabel: "Orders", format: "int" },
-  { id: "quantity", label: "Units / Qty", shortLabel: "Qty", format: "int" },
-  { id: "avg_order_value_php", label: "Avg Order Value", shortLabel: "AOV", format: "php" },
-  { id: "refund_or_void_php", label: "Cancelled / Voided", shortLabel: "Refund/Void", format: "php" },
-  { id: "gross_margin_php", label: "Gross Margin", shortLabel: "Margin", format: "php" },
+  { id: "quantity", label: "Items Sold", shortLabel: "Items", format: "int" },
+  { id: "avg_order_value_php", label: "Average Order", shortLabel: "Avg Order", format: "php" },
+  { id: "refund_or_void_php", label: "Cancelled / Refunded", shortLabel: "Cancelled", format: "php" },
+  { id: "gross_margin_php", label: "Gross Profit", shortLabel: "Profit", format: "php" },
 ];
 
 export interface OlapFilters {
@@ -868,7 +868,7 @@ export function aoaToCsv(aoa: (string | number)[][]): string {
   return aoa.map((row) => row.map(escapeCell).join(",")).join("\r\n");
 }
 
-export function aoaToExcelXml(aoa: (string | number)[][], sheetName = "Sales Cube"): string {
+export function aoaToExcelXml(aoa: (string | number)[][], sheetName = "GANA Sales Report"): string {
   const escXml = (s: string) =>
     s
       .replaceAll("&", "&amp;")

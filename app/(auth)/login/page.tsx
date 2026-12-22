@@ -59,30 +59,32 @@ export default function LoginPage() {
       <section className="relative z-10 flex w-full shrink-0 flex-col justify-between gap-7 border-b border-white/[0.06] bg-[#08101e]/75 p-6 sm:gap-10 sm:p-10 lg:w-[54%] lg:gap-12 lg:border-b-0 lg:border-r lg:p-[72px]">
         <div className="animate-reveal flex items-center gap-[14px]">
           <div className="flex size-[44px] shrink-0 items-center justify-center rounded-[12px] bg-[#f5a524] shadow-[inset_0_1px_0_rgba(255,255,255,0.45)]">
-            <span className="text-[19px] font-extrabold leading-none text-[#07101f]">SD</span>
+            <span className="text-[20px] font-extrabold leading-none text-[#07101f]">G</span>
           </div>
-          <span className="text-[20px] font-semibold tracking-[-0.02em] text-[#f4f7fb]">
-            System Design
-          </span>
+          <div className="flex flex-col gap-[2px]">
+            <span className="text-[20px] font-bold tracking-[0.02em] text-[#f4f7fb]">GANA</span>
+            <span className="text-[9.5px] font-semibold uppercase tracking-[0.22em] text-[#f5a524]">
+              Super admin
+            </span>
+          </div>
         </div>
 
         <div className="animate-reveal flex flex-col gap-4 sm:gap-6" style={{ animationDelay: "90ms" }}>
           <span className="w-fit rounded-full bg-[#2e200f] px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#f5a524] ring-1 ring-[#f5a524]/30">
-            Operations command center
+            Super Admin Portal
           </span>
           <h1 className="max-w-[540px] text-[30px] font-semibold leading-[1.1] tracking-[-0.03em] text-[#f4f7fb] sm:text-[44px] lg:text-[52px]">
-            One clear view across every organization.
+            One clear view across every business.
           </h1>
           <p className="max-w-[440px] text-[14px] font-normal leading-[1.6] text-[#91a0b7] sm:text-[15px] sm:leading-[1.65]">
-            Monitor revenue, operations, teams, and deal flow from a secure multi-organization
-            workspace.
+            Monitor sales, orders, products, and teams from one secure GANA dashboard.
           </p>
         </div>
 
         <div className="animate-reveal flex items-center gap-3" style={{ animationDelay: "160ms" }}>
           <span className="size-2 rounded-full bg-[#32d583]" />
           <p className="font-mono text-[11px] text-[#607089]">
-            Enterprise access • Encrypted session
+            Super Admin access • Secure session
           </p>
         </div>
       </section>
@@ -96,13 +98,13 @@ export default function LoginPage() {
         >
           <div className="mb-7 flex flex-col gap-2">
             <span className="w-fit rounded-full bg-white/[0.04] px-2.5 py-0.5 text-[10px] font-medium uppercase tracking-[0.18em] text-[#91a0b7] ring-1 ring-white/[0.08]">
-              Workspace auth
+              Admin Sign In
             </span>
             <h2 className="text-[28px] font-semibold tracking-[-0.02em] text-[#f4f7fb]">
               Welcome back
             </h2>
             <p className="text-[13px] font-normal text-[#91a0b7]">
-              Sign in to your Super Admin workspace
+              Sign in to your GANA Super Admin account
             </p>
           </div>
 

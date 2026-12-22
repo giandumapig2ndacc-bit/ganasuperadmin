@@ -147,12 +147,12 @@ export function OrgWorkspaceClient({
             </span>
             <span className="text-[12px] font-normal text-[#f4f7fb]">
               {isReadOnlyLive
-                ? `Viewing live read-only telemetry from ${feedName} Admin`
-                : "Viewing as Super Admin • Organization-level workspace"}
+                ? `Viewing live data from ${feedName} Admin (view only)`
+                : "Viewing as Super Admin • Business dashboard"}
             </span>
           </div>
           <PillButton href="/dashboard" variant="secondary" icon="back" className="w-full sm:w-auto">
-            Back to Super Admin Dashboard
+            Back to Overview
           </PillButton>
         </DoubleBezel>
       )}
@@ -160,7 +160,7 @@ export function OrgWorkspaceClient({
       <header className="animate-reveal flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-2">
           <span className="w-fit rounded-full bg-[#2e200f] px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#f5a524] ring-1 ring-[#f5a524]/25">
-            {isReadOnlyLive && liveMeta ? liveMeta.eyebrow : "Organization workspace"}
+            {isReadOnlyLive && liveMeta ? liveMeta.eyebrow : "Business dashboard"}
           </span>
           <h1 className="text-[28px] font-semibold tracking-[-0.03em] text-[#f4f7fb] sm:text-[34px]">
             {organization.dashboard_title}
@@ -190,9 +190,9 @@ export function OrgWorkspaceClient({
             innerClassName="flex flex-wrap items-center justify-between gap-3 px-5 py-4"
           >
             <p className="text-[13px] text-[#f4f7fb]">
-              {feedName} live telemetry is offline (
-              {live?.error ?? `unable to reach ${feedName} feed`}). Read-only lock remains active
-              until connection resumes.
+              {feedName} live feed is currently offline (
+              {live?.error ?? `unable to reach ${feedName} feed`}). Data is view-only and will
+              update once reconnected.
             </p>
             <button
               type="button"
@@ -228,7 +228,7 @@ export function OrgWorkspaceClient({
             </h2>
             {isReadOnlyLive ? (
               <span className="rounded-full bg-white/[0.04] px-3 py-1 font-mono text-[10.5px] text-[#91a0b7] ring-1 ring-white/[0.06]">
-                Read-only mirror
+                Live view only
               </span>
             ) : (
               <PillButton
@@ -338,10 +338,10 @@ export function OrgWorkspaceClient({
         >
           <div className="flex items-center justify-between">
             <h2 className="text-[16px] font-semibold tracking-[-0.01em] text-[#f4f7fb]">
-              {isReadOnlyLive && liveMeta ? liveMeta.pipelineTitle : "Sales pipeline"}
+              {isReadOnlyLive && liveMeta ? liveMeta.pipelineTitle : "Order status"}
             </h2>
             <span className="font-mono text-[11px] text-[#607089]">
-              {isReadOnlyLive ? "Live mix" : "Funnel"}
+              {isReadOnlyLive ? "Live count" : "Status"}
             </span>
           </div>
 

@@ -38,13 +38,13 @@ export function RevenueOverTimeChart({
       <div className="flex min-h-[220px] flex-col items-center justify-center rounded-[14px] bg-[#060c18] px-5 py-8 text-center ring-1 ring-white/[0.06]">
         <p className="text-[13px] font-medium text-[#f4f7fb]">
           {scopedOrgName
-            ? `No monthly trend series for ${scopedOrgName}`
-            : "Live monthly trend unavailable"}
+            ? `No monthly sales history for ${scopedOrgName}`
+            : "Live monthly sales unavailable"}
         </p>
         <p className="mt-1.5 max-w-[380px] text-[11.5px] leading-relaxed text-[#607089]">
           {scopedOrgName
-            ? "Dated monthly transaction points stream live from The Hungry Moon, Hardware Services, and Toyota Dealership. Switch to All organizations or any live tenant to inspect monthly velocity."
-            : "Live telemetry is offline or has no completed dated sales yet. Click Refresh to reconnect."}
+            ? "Monthly sales stream live from The Hungry Moon, Hardware Services, and Toyota Dealership. Switch to All businesses or any live business to view monthly totals."
+            : "Live feed is offline or has no completed sales yet. Click Refresh to reconnect."}
         </p>
       </div>
     );
@@ -230,7 +230,7 @@ export function OrgContributionDonut({
   return (
     <div className="flex flex-col items-center gap-4">
       <div className="relative flex size-[152px] items-center justify-center xl:size-[164px]">
-        <svg viewBox="0 0 176 176" className="size-full -rotate-90" role="img" aria-label="Revenue share by organization">
+        <svg viewBox="0 0 176 176" className="size-full -rotate-90" role="img" aria-label="Revenue share by business">
           <circle
             cx="88"
             cy="88"

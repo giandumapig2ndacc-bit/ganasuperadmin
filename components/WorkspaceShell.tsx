@@ -71,19 +71,19 @@ export function WorkspaceShell({
           },
           {
             href: "/organizations",
-            label: "Organizations",
+            label: "Businesses",
             icon: pathname === "/organizations" ? "/icons/building-2-active.svg" : "/icons/building-2.svg",
             active: pathname === "/organizations",
           },
           {
             href: "/products",
-            label: "Consolidated Products",
+            label: "All Products",
             icon: pathname === "/products" ? "/icons/chart-column-stacked-active.svg" : "/icons/chart-column-stacked.svg",
             active: pathname === "/products",
           },
           {
             href: "/olap",
-            label: "Sales Cube",
+            label: "Sales Analytics",
             icon: pathname === "/olap" ? "/icons/chart-column-stacked-active.svg" : "/icons/chart-column-stacked.svg",
             active: pathname === "/olap",
           },
@@ -128,16 +128,16 @@ export function WorkspaceShell({
             <div className="flex h-full flex-col gap-4 overflow-hidden rounded-[21px] bg-[#091220]/95 px-3.5 py-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
               <Link href={brandHref} className="group flex shrink-0 items-center gap-3 px-1">
                 <div className="flex size-[36px] shrink-0 items-center justify-center rounded-[11px] bg-[#f5a524] shadow-[inset_0_1px_0_rgba(255,255,255,0.45)] transition-transform duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] group-hover:scale-105">
-                  <span className="text-[15px] font-extrabold leading-none text-[#07101f]">
-                    SD
+                  <span className="text-[16px] font-extrabold leading-none text-[#07101f]">
+                    G
                   </span>
                 </div>
                 <div className="flex flex-col gap-[2px]">
-                  <span className="text-[14.5px] font-semibold tracking-[-0.02em] text-[#f4f7fb]">
-                    System Design
+                  <span className="text-[15px] font-bold tracking-[0.02em] text-[#f4f7fb]">
+                    GANA
                   </span>
                   <span className="text-[9px] font-semibold uppercase tracking-[0.2em] text-[#f5a524]">
-                    Admin command
+                    Super admin
                   </span>
                 </div>
               </Link>
@@ -187,10 +187,10 @@ export function WorkspaceShell({
         <header className="sticky top-3 z-40 mx-auto mt-3 flex w-[calc(100%-2rem)] max-w-[1600px] items-center justify-between rounded-full bg-[#0a1322]/85 px-3 py-2 ring-1 ring-white/[0.1] backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.1)] sm:w-[calc(100%-3rem)] lg:hidden">
           <Link href={brandHref} onClick={() => setMobileOpen(false)} className="flex items-center gap-2.5 pl-1">
             <div className="flex size-8 items-center justify-center rounded-full bg-[#f5a524]">
-              <span className="text-[13px] font-extrabold text-[#07101f]">SD</span>
+              <span className="text-[14px] font-extrabold text-[#07101f]">G</span>
             </div>
-            <span className="text-[14px] font-semibold tracking-[-0.02em] text-[#f4f7fb]">
-              System Design
+            <span className="text-[14.5px] font-bold tracking-[0.02em] text-[#f4f7fb]">
+              GANA
             </span>
           </Link>
 

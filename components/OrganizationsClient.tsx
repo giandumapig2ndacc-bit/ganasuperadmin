@@ -74,7 +74,7 @@ export function OrganizationsClient({
         return;
       }
       setModalOpen(false);
-      pushToast("Organization created");
+      pushToast("Business added");
     });
   }
 
@@ -95,13 +95,13 @@ export function OrganizationsClient({
       <header className="animate-reveal flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-2">
           <span className="w-fit rounded-full bg-[#2e200f] px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#f5a524] ring-1 ring-[#f5a524]/25">
-            Company directory
+            Business directory
           </span>
           <h1 className="text-[28px] font-semibold tracking-[-0.03em] text-[#f4f7fb] sm:text-[34px]">
-            Organizations
+            Businesses
           </h1>
           <p className="text-[14px] font-normal text-[#91a0b7]">
-            Manage operating companies, admins, and access
+            Manage businesses, managers, and access
           </p>
         </div>
 
@@ -113,7 +113,7 @@ export function OrganizationsClient({
             setModalOpen(true);
           }}
         >
-          Add Organization
+          Add Business
         </PillButton>
       </header>
 
@@ -128,7 +128,7 @@ export function OrganizationsClient({
             {activeCount}
           </p>
           <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#91a0b7]">
-            Active organizations
+            Active businesses
           </p>
         </DoubleBezel>
 
@@ -141,7 +141,7 @@ export function OrganizationsClient({
             {organizations.length}
           </p>
           <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#91a0b7]">
-            Organization admins
+            Business managers
           </p>
         </DoubleBezel>
 
@@ -197,7 +197,7 @@ export function OrganizationsClient({
 
               <div className="flex min-w-0 flex-col gap-1 md:col-start-2 xl:col-start-auto">
                 <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-[#607089]">
-                  Admin
+                  Manager
                 </p>
                 <p className="truncate text-[12.5px] font-medium text-[#f4f7fb]">{org.admin_name}</p>
                 <p className="truncate font-mono text-[10.5px] text-[#91a0b7]">{org.admin_email}</p>
@@ -208,7 +208,7 @@ export function OrganizationsClient({
                   type="button"
                   onClick={() => handleToggleStatus(org)}
                   disabled={isPending}
-                  title="Click to toggle organization status"
+                  title="Click to toggle business status"
                   className={`w-fit cursor-pointer rounded-full px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] transition-all duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] hover:opacity-85 active:scale-[0.97] ${
                     org.status === "ACTIVE"
                       ? "bg-[#0f2f25] text-[#32d583] ring-1 ring-[#32d583]/25"
@@ -243,14 +243,14 @@ export function OrganizationsClient({
       <ModalShell
         open={modalOpen}
         onClose={() => setModalOpen(false)}
-        eyebrow="New Tenant"
-        title="Add Organization"
+        eyebrow="New Business"
+        title="Add Business"
         maxWidthClass="max-w-[490px]"
       >
         <form action={handleCreate} className="flex flex-col gap-3.5">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <label className="flex flex-col gap-1.5">
-              <span className="text-[11px] font-medium text-[#91a0b7]">Organization name</span>
+              <span className="text-[11px] font-medium text-[#91a0b7]">Business name</span>
               <input
                 name="name"
                 required
@@ -285,7 +285,7 @@ export function OrganizationsClient({
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <label className="flex flex-col gap-1.5">
-              <span className="text-[11px] font-medium text-[#91a0b7]">Admin name</span>
+              <span className="text-[11px] font-medium text-[#91a0b7]">Manager name</span>
               <input
                 name="admin_name"
                 required
@@ -294,7 +294,7 @@ export function OrganizationsClient({
               />
             </label>
             <label className="flex flex-col gap-1.5">
-              <span className="text-[11px] font-medium text-[#91a0b7]">Admin email</span>
+              <span className="text-[11px] font-medium text-[#91a0b7]">Manager email</span>
               <input
                 name="admin_email"
                 type="email"
@@ -327,7 +327,7 @@ export function OrganizationsClient({
               />
             </label>
             <label className="flex flex-col gap-1.5">
-              <span className="text-[11px] font-medium text-[#91a0b7]">Closed deals</span>
+              <span className="text-[11px] font-medium text-[#91a0b7]">Completed orders</span>
               <input
                 name="closed_deals_count"
                 type="number"
@@ -353,7 +353,7 @@ export function OrganizationsClient({
               Cancel
             </button>
             <PillButton type="submit" disabled={isPending} icon="plus">
-              {isPending ? "Creating..." : "Create Organization"}
+              {isPending ? "Creating..." : "Create Business"}
             </PillButton>
           </div>
         </form>

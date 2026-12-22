@@ -46,9 +46,15 @@ const SUBSIDIARY_LABELS: Record<string, string> = {
   "the-hungry-moon": "Hungry Moon",
 };
 
+const COMPARE_LABELS: Record<string, string> = {
+  MoM: "Monthly",
+  QoQ: "Quarterly",
+  YoY: "Yearly",
+};
+
 const QUICK_PRESETS: { label: string; config: OlapQueryConfig }[] = [
   {
-    label: "Org × Category",
+    label: "Business & Category",
     config: {
       measures: ["completed_revenue_php", "order_count", "quantity", "avg_order_value_php"],
       row_dims: ["org_name", "category"],
@@ -62,7 +68,7 @@ const QUICK_PRESETS: { label: string; config: OlapQueryConfig }[] = [
     },
   },
   {
-    label: "Org × Year Pivot",
+    label: "Business by Year",
     config: {
       measures: ["completed_revenue_php", "order_count"],
       row_dims: ["org_name"],
@@ -76,7 +82,7 @@ const QUICK_PRESETS: { label: string; config: OlapQueryConfig }[] = [
     },
   },
   {
-    label: "Monthly MoM Trend",
+    label: "Monthly Growth",
     config: {
       measures: ["completed_revenue_php", "order_count", "avg_order_value_php"],
       row_dims: ["month"],
@@ -180,7 +186,7 @@ export function OlapExplorerClient({
         return prev;
       }
       if (prev.row_dims.length + prev.col_dims.length >= 5) {
-        pushToast("At most 5 total dimensions per query", "error");
+        pushToast("At most 5 total fields per report", "error");
         return prev;
       }
       return {
@@ -292,9 +298,9 @@ export function OlapExplorerClient({
   async function handleRefreshCube() {
     const res = await refreshCube();
     if (res.ok) {
-      pushToast(`Sales cube refreshed (${(res.factRows ?? 0).toLocaleString("en-US")} fact rows)`);
+      pushToast(`Sales data refreshed (${(res.factRows ?? 0).toLocaleString("en-US")} records)`);
     } else {
-      pushToast(res.error ?? "Cube refresh failed", "error");
+      pushToast(res.error ?? "Could not refresh sales data", "error");
     }
   }
 
@@ -305,7 +311,7 @@ export function OlapExplorerClient({
     startTransition(async () => {
       const res = await saveOlapViewAction(clean, config as unknown as Record<string, unknown>);
       if (!res.ok || !res.id) {
-        pushToast(res.error ?? "Failed to save view", "error");
+        pushToast(res.error ?? "Failed to save report", "error");
         return;
       }
       const now = new Date().toISOString();
@@ -314,7 +320,7 @@ export function OlapExplorerClient({
         ...prev,
       ]);
       setViewName("");
-      pushToast(`Saved view "${clean}"`);
+      pushToast(`Saved report "${clean}"`);
     });
   }
 
@@ -322,11 +328,11 @@ export function OlapExplorerClient({
     startTransition(async () => {
       const res = await deleteOlapViewAction(viewId);
       if (!res.ok) {
-        pushToast(res.error ?? "Could not delete view", "error");
+        pushToast(res.error ?? "Could not delete report", "error");
         return;
       }
       setSavedViews((prev) => prev.filter((v) => v.id !== viewId));
-      pushToast("Saved view deleted");
+      pushToast("Saved report deleted");
     });
   }
 
@@ -337,19 +343,19 @@ export function OlapExplorerClient({
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `sales-cube-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `gana-sales-report-${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   function handleExportExcel() {
     if (!matrix) return;
-    const xml = aoaToExcelXml(pivotMatrixToAoa(matrix), "Sales Cube");
+    const xml = aoaToExcelXml(pivotMatrixToAoa(matrix), "GANA Sales Report");
     const blob = new Blob([xml], { type: "application/vnd.ms-excel;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `sales-cube-${new Date().toISOString().slice(0, 10)}.xls`;
+    a.download = `gana-sales-report-${new Date().toISOString().slice(0, 10)}.xls`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
@@ -378,14 +384,14 @@ export function OlapExplorerClient({
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.06] pb-4">
           <div className="flex flex-wrap items-center gap-2">
             <span className="rounded-full bg-[#2e200f] px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#f5a524] ring-1 ring-[#f5a524]/30">
-              Process 8.0 · OLAP Studio
+              GANA Analytics
             </span>
             <span className="inline-flex items-center gap-2 rounded-full bg-white/[0.035] px-3 py-1 font-mono text-[10.5px] text-[#91a0b7] ring-1 ring-white/[0.08]">
               <span className="size-1.5 rounded-full bg-[#32d583]" />
               <span>{refreshedLabel}</span>
               {lastRun && (
                 <span className="text-[#f4f7fb]">
-                  · {lastRun.fact_rows.toLocaleString("en-US")} facts
+                  · {lastRun.fact_rows.toLocaleString("en-US")} records
                 </span>
               )}
             </span>
@@ -399,7 +405,7 @@ export function OlapExplorerClient({
                 return (
                   <span
                     key={slug}
-                    title={st?.error ?? `${label}: ${st?.rows ?? 0} staged rows`}
+                    title={st?.error ?? `${label}: ${st?.rows ?? 0} synced records`}
                     className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-mono text-[10px] transition-colors ${
                       isSynced
                         ? "bg-[#0f2f25]/80 text-[#32d583]"
@@ -419,7 +425,7 @@ export function OlapExplorerClient({
             </div>
 
             <PillButton onClick={handleRefreshCube} disabled={refreshing}>
-              {refreshing ? "Refreshing..." : "Refresh Cube"}
+              {refreshing ? "Refreshing..." : "Refresh Data"}
             </PillButton>
           </div>
         </div>
@@ -427,10 +433,10 @@ export function OlapExplorerClient({
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="flex flex-col gap-1.5">
             <h1 className="text-[30px] font-semibold leading-[1.08] tracking-[-0.035em] text-[#f4f7fb] sm:text-[38px]">
-              Sales Cube Analytics
+              Sales Analytics
             </h1>
             <p className="max-w-[620px] text-[13.5px] text-[#91a0b7]">
-              Multi-subsidiary star schema explorer across Toyota, Iron Stock, and The Hungry Moon.
+              Compare revenue, orders, and products across Toyota, Iron Stock, and The Hungry Moon.
             </p>
           </div>
 
@@ -477,12 +483,12 @@ export function OlapExplorerClient({
           innerClassName="flex flex-wrap items-center justify-between gap-4 px-6 py-4"
         >
           <p className="text-[13px] text-[#f4f7fb]">
-            The OLAP star schema is ready but has no staged rows yet. Click{" "}
-            <strong className="text-[#f5a524]">Refresh Cube</strong> to load live transactions from
-            all three subsidiaries.
+            Sales analytics is ready, but no records are loaded yet. Click{" "}
+            <strong className="text-[#f5a524]">Load Sales Data</strong> to pull live transactions
+            from all three businesses.
           </p>
           <PillButton onClick={handleRefreshCube} disabled={refreshing}>
-            {refreshing ? "Loading warehouse..." : "Populate Sales Cube"}
+            {refreshing ? "Loading data..." : "Load Sales Data"}
           </PillButton>
         </DoubleBezel>
       )}
@@ -497,11 +503,11 @@ export function OlapExplorerClient({
         <KpiCard
           featured
           delayMs={50}
-          label="Completed revenue"
+          label="Total revenue"
           value={formatRevenueCompact(Math.round(Number(totals?.completed_revenue_php ?? 0) * 100))}
           detail={
             lastGrowthPct !== null
-              ? `${formatOlapMeasure("completed_revenue_php", Number(totals?.completed_revenue_php ?? 0))} · ${lastGrowthPct >= 0 ? "+" : ""}${lastGrowthPct}% ${config.compare}`
+              ? `${formatOlapMeasure("completed_revenue_php", Number(totals?.completed_revenue_php ?? 0))} · ${lastGrowthPct >= 0 ? "+" : ""}${lastGrowthPct}% ${COMPARE_LABELS[config.compare ?? ""] ?? config.compare}`
               : activeFilterEntries.length > 0
               ? `${formatOlapMeasure("completed_revenue_php", Number(totals?.completed_revenue_php ?? 0))} · ${activeFilterEntries.length} filter${activeFilterEntries.length === 1 ? "" : "s"}`
               : `${formatOlapMeasure("completed_revenue_php", Number(totals?.completed_revenue_php ?? 0))} total`
@@ -512,21 +518,25 @@ export function OlapExplorerClient({
           delayMs={100}
           label="Total orders"
           value={formatOlapMeasure("order_count", Number(totals?.order_count ?? 0))}
-          detail={`Gross ${formatOlapMeasure("revenue_php", Number(totals?.revenue_php ?? totals?.completed_revenue_php ?? 0))}`}
+          detail={`All sales ${formatOlapMeasure("revenue_php", Number(totals?.revenue_php ?? totals?.completed_revenue_php ?? 0))}`}
           icon="check-circle"
         />
         <KpiCard
           delayMs={150}
-          label="Units / quantity"
+          label="Items sold"
           value={formatOlapMeasure("quantity", Number(totals?.quantity ?? 0))}
-          detail="Vehicles, SKUs & dishes"
+          detail="Vehicles, products & dishes"
           icon="boxes"
         />
         <KpiCard
           delayMs={200}
-          label="Avg order value"
+          label="Average order"
           value={formatOlapMeasure("avg_order_value_php", Number(totals?.avg_order_value_php ?? 0))}
-          detail={config.compare ? `Period compare: ${config.compare}` : "Completed rev / orders"}
+          detail={
+            config.compare
+              ? `Growth: ${COMPARE_LABELS[config.compare] ?? config.compare}`
+              : "Revenue / completed orders"
+          }
           icon="gauge"
         />
       </section>
@@ -548,7 +558,7 @@ export function OlapExplorerClient({
             />
           ) : (
             <div className="flex h-[340px] items-center justify-center text-[13px] text-[#607089]">
-              Loading sales cube visualization...
+              Loading chart...
             </div>
           )}
         </DoubleBezel>
@@ -579,7 +589,7 @@ export function OlapExplorerClient({
             {drillPath.length > 0 && (
               <div className="flex flex-wrap items-center gap-1.5 border-r border-white/[0.08] pr-2">
                 <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#607089]">
-                  Drill
+                  Viewing
                 </span>
                 <button
                   type="button"

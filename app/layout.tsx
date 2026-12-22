@@ -15,8 +15,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "System Design — Super Admin Command Center",
-  description: "Multi-organization operations, revenue, and catalog command center",
+  title: "GANA — Super Admin",
+  description: "All-in-one sales, business, and product overview for GANA.",
 };
 
 export default function RootLayout({

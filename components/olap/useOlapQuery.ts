@@ -63,7 +63,7 @@ export function useOlapQuery(
         if (reqId !== seqRef.current) return;
         const body = await res.json();
         if (!res.ok) {
-          setError(body?.error ?? `OLAP query failed (${res.status})`);
+          setError(body?.error ?? `Could not load sales report (${res.status})`);
           return;
         }
         const typed = body as OlapQueryResult;
@@ -71,7 +71,7 @@ export function useOlapQuery(
         setResult(typed);
       } catch (err) {
         if ((err as { name?: string })?.name === "AbortError") return;
-        setError("Network error while querying sales cube.");
+        setError("Network error while loading sales data.");
       } finally {
         if (reqId === seqRef.current) setLoading(false);
       }
@@ -106,7 +106,7 @@ export function useOlapQuery(
       const res = await fetch("/api/olap/refresh", { method: "POST" });
       const body = await res.json();
       if (!res.ok || !body?.ok) {
-        const msg = body?.error ?? `Cube refresh failed (${res.status})`;
+        const msg = body?.error ?? `Refresh failed (${res.status})`;
         setError(msg);
         return { ok: false, error: msg, subsidiaryStatus: body?.subsidiary_status };
       }
@@ -124,7 +124,7 @@ export function useOlapQuery(
         subsidiaryStatus: body.subsidiary_status,
       };
     } catch {
-      const msg = "Network error while refreshing sales cube.";
+      const msg = "Network error while refreshing sales data.";
       setError(msg);
       return { ok: false, error: msg };
     } finally {
