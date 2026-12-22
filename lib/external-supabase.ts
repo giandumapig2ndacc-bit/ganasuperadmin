@@ -367,6 +367,8 @@ export function createExternalRealtimeSubscriber(opts: {
             return;
           }
 
+          // removeChannel() fires CLOSED on this callback; ignore it once this attempt is torn down, or every retry re-arms another retry.
+          let attemptClosed = false;
           const channel = rtClient.channel(opts.channelName);
           for (const table of opts.tables) {
             channel.on(
@@ -377,7 +379,7 @@ export function createExternalRealtimeSubscriber(opts: {
           }
 
           channel.subscribe((status) => {
-            if (closed) return;
+            if (closed || attemptClosed) return;
             if (status === "SUBSCRIBED") {
               onStatus("live");
             } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
@@ -403,6 +405,7 @@ export function createExternalRealtimeSubscriber(opts: {
             : null;
 
           cleanupAttempt = () => {
+            attemptClosed = true;
             if (refreshTimer) clearInterval(refreshTimer);
             void rtClient.removeChannel(channel);
             void rtClient.realtime.disconnect();
