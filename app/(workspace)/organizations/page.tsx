@@ -27,17 +27,17 @@ async function OrganizationsContent() {
 
   const [toyotaLive, hardwareLive, foodLive] = await Promise.all([
     resolveLiveStatus(
-      getAnyCachedToyotaSnapshot(),
+      getAnyCachedToyotaSnapshot(60_000),
       dbCache.get("toyota-dealership"),
       pingToyotaConnection
     ),
     resolveLiveStatus(
-      getAnyCachedHardwareSnapshot(),
+      getAnyCachedHardwareSnapshot(60_000),
       dbCache.get("hardware-services"),
       pingHardwareConnection
     ),
     resolveLiveStatus(
-      getAnyCachedFoodSnapshot(),
+      getAnyCachedFoodSnapshot(60_000),
       dbCache.get("the-hungry-moon"),
       pingFoodConnection
     ),

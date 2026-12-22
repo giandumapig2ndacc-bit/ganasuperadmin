@@ -350,7 +350,10 @@ export function OlapExplorerClient({
   function applyPreset(preset: OlapQueryConfig, label: string) {
     setDrillPath([]);
     setCollapsedGroups(new Set());
-    setConfig(preset);
+    setConfig({
+      ...preset,
+      compare: sanitizeCompare(preset.compare, preset.row_dims, preset.col_dims),
+    });
     pushToast(`Applied "${label}" view`);
   }
 

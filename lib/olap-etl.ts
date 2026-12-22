@@ -811,7 +811,7 @@ export function buildPivotMatrix(result: OlapQueryResult): PivotMatrix {
         isGrandTotal: true,
         cells: {},
         metrics,
-        pctOfTotal: row.pct_of_total == null ? 0 : Number(row.pct_of_total),
+        pctOfTotal: row.pct_of_total == null ? null : Number(row.pct_of_total),
         runningTotal: null,
         growthPct: null,
       };

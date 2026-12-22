@@ -38,10 +38,11 @@ export async function authorizeSuperAdminLiveAccess(
 
 const EXTERNAL_FETCH_TIMEOUT_MS = 5_000;
 const FAILURE_COOLDOWN_MS = 15_000;
+const PING_CACHE_TTL_MS = 30_000;
 
 export function createFetchWithTimeout(
   timeoutMs = EXTERNAL_FETCH_TIMEOUT_MS,
-  fetchImpl: typeof fetch = fetch
+  fetchImpl?: typeof fetch
 ) {
   return (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const controller = new AbortController();
@@ -56,7 +57,9 @@ export function createFetchWithTimeout(
     const signal = init?.signal
       ? AbortSignal.any([init.signal, controller.signal])
       : controller.signal;
-    return fetchImpl(input, { ...init, signal }).finally(() => clearTimeout(timer));
+    return (fetchImpl ?? globalThis.fetch)(input, { ...init, signal }).finally(() =>
+      clearTimeout(timer)
+    );
   };
 }
 
@@ -70,6 +73,7 @@ export function createExternalSupabaseConnector(cfg: ExternalConnectorConfig) {
   > | null = null;
   let latestSnapshotCache: { result: ToyotaLiveResult; atMs: number } | null = null;
   let latestFailureCache: { result: ToyotaLiveResult; atMs: number } | null = null;
+  let latestPingCache: { result: ToyotaLiveResult; atMs: number } | null = null;
   let inFlightRun: Promise<ToyotaLiveResult> | null = null;
 
   const getAdminUrl = () => process.env[cfg.adminUrlEnvKey]?.trim() || cfg.defaultAdminUrl;
@@ -166,28 +170,22 @@ export function createExternalSupabaseConnector(cfg: ExternalConnectorConfig) {
   }
 
   async function pingTable(tableName: string, column = "id"): Promise<ToyotaLiveResult> {
+    if (latestPingCache) {
+      const ttl = latestPingCache.result.connected ? PING_CACHE_TTL_MS : FAILURE_COOLDOWN_MS;
+      if (Date.now() - latestPingCache.atMs < ttl) {
+        return latestPingCache.result;
+      }
+    }
     const adminUrl = getAdminUrl();
     const fetchedAt = new Date().toISOString();
-    const { client, error } = await getClient();
-    if (!client) {
-      return { connected: false, fetchedAt, adminUrl, error, snapshot: null };
-    }
-
-    try {
-      const { error: pingErr } = await client.from(tableName).select(column).limit(1);
-      if (pingErr) {
-        return { connected: false, fetchedAt, adminUrl, error: pingErr.message, snapshot: null };
-      }
-      return { connected: true, fetchedAt, adminUrl, snapshot: null };
-    } catch (err) {
-      return {
-        connected: false,
-        fetchedAt,
-        adminUrl,
-        error: err instanceof Error ? err.message : `Failed to ping ${cfg.label} Supabase.`,
-        snapshot: null,
-      };
-    }
+    const res = await runTables((client) =>
+      Promise.all([client.from(tableName).select(column).limit(1)])
+    );
+    const result: ToyotaLiveResult = res.ok
+      ? { connected: true, fetchedAt, adminUrl, snapshot: null }
+      : { connected: false, fetchedAt, adminUrl, error: res.error, snapshot: null };
+    latestPingCache = { result, atMs: Date.now() };
+    return result;
   }
 
   function hasCachedToken() {
@@ -222,11 +220,14 @@ export function createExternalSupabaseConnector(cfg: ExternalConnectorConfig) {
   }
 
   function setCachedSnapshot(result: ToyotaLiveResult) {
+    const now = Date.now();
     if (result.connected) {
-      latestSnapshotCache = { result: { ...result, stale: false }, atMs: Date.now() };
+      latestSnapshotCache = { result: { ...result, stale: false }, atMs: now };
+      latestPingCache = { result: { ...result, stale: false, snapshot: null }, atMs: now };
       latestFailureCache = null;
     } else {
-      latestFailureCache = { result, atMs: Date.now() };
+      latestFailureCache = { result, atMs: now };
+      latestPingCache = { result, atMs: now };
     }
   }
 
