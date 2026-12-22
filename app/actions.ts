@@ -41,7 +41,7 @@ export async function signOutAction() {
 }
 
 export async function createOrganizationAction(formData: FormData): Promise<ActionResult> {
-  const guard = await requireSuperAdmin("Only Super Admins can create organizations.");
+  const guard = await requireSuperAdmin("Only Super Admins can create businesses.");
   if (!guard.ok) return { ok: false, error: guard.error };
   const supabase = guard.supabase;
 
@@ -76,7 +76,7 @@ export async function createOrganizationAction(formData: FormData): Promise<Acti
 
   if (error) {
     if (error.code === "23505") {
-      return { ok: false, error: "An organization with a similar name already exists." };
+      return { ok: false, error: "A business with a similar name already exists." };
     }
     return { ok: false, error: error.message };
   }
@@ -91,7 +91,7 @@ export async function toggleOrganizationStatusAction(
   orgId: string,
   nextStatus: "ACTIVE" | "INACTIVE"
 ): Promise<ActionResult> {
-  const guard = await requireSuperAdmin("Only Super Admins can change organization status.");
+  const guard = await requireSuperAdmin("Only Super Admins can change business status.");
   if (!guard.ok) return { ok: false, error: guard.error };
   const supabase = guard.supabase;
 
@@ -103,7 +103,7 @@ export async function toggleOrganizationStatusAction(
 
   if (error) return { ok: false, error: error.message };
   if (!data || data.length === 0) {
-    return { ok: false, error: "Organization not found or not permitted." };
+    return { ok: false, error: "Business not found or not permitted." };
   }
 
   revalidatePath("/dashboard");
@@ -249,12 +249,12 @@ export async function updatePipelineStageAction(
   count: number,
   slug: string
 ): Promise<ActionResult> {
-  const guard = await requireSuperAdmin("Only Super Admins can update pipeline stages.");
+  const guard = await requireSuperAdmin("Only Super Admins can update order status.");
   if (!guard.ok) return { ok: false, error: guard.error };
   const supabase = guard.supabase;
 
   if (!Number.isFinite(count)) {
-    return { ok: false, error: "Invalid pipeline stage count." };
+    return { ok: false, error: "Invalid status count." };
   }
   const directErr = readOnlyErrorForSlug(slug);
   if (directErr) {
@@ -280,7 +280,7 @@ export async function updatePipelineStageAction(
 
   if (error) return { ok: false, error: error.message };
   if (!data || data.length === 0) {
-    return { ok: false, error: "Pipeline stage not found or not permitted." };
+    return { ok: false, error: "Status item not found or not permitted." };
   }
 
   if (isValidSlug(slug)) revalidatePath(`/orgs/${slug}`);

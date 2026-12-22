@@ -70,7 +70,7 @@ export function OrganizationsClient({
     startTransition(async () => {
       const res = await createOrganizationAction(formData);
       if (!res.ok) {
-        setError(res.error ?? "Could not create organization.");
+        setError(res.error ?? "Could not create business.");
         return;
       }
       setModalOpen(false);

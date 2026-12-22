@@ -110,7 +110,7 @@ export function OrgWorkspaceClient({
       if (res.ok) {
         pushToast(`${stage.stage_name} updated to ${nextCount}`);
       } else {
-        pushToast(res.error ?? "Pipeline update failed", "error");
+        pushToast(res.error ?? "Status update failed", "error");
       }
     });
   }

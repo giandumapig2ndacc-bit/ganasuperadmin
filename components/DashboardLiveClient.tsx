@@ -127,11 +127,13 @@ export function DashboardLiveClient({
     dashboard.selectedOrg,
   ]);
 
-  const activeScopedSlugs = new Set(dashboard.scopedOrganizations.map((o) => o.slug));
-  const toyotaConnected = Boolean(toyotaLive?.connected) && activeScopedSlugs.has("toyota-dealership");
+  const activeOrgSlugs = new Set(
+    dashboard.mergedOrganizations.filter((o) => o.status === "ACTIVE").map((o) => o.slug)
+  );
+  const toyotaConnected = Boolean(toyotaLive?.connected) && activeOrgSlugs.has("toyota-dealership");
   const hardwareConnected =
-    Boolean(hardwareLive?.connected) && activeScopedSlugs.has("hardware-services");
-  const foodConnected = Boolean(foodLive?.connected) && activeScopedSlugs.has("the-hungry-moon");
+    Boolean(hardwareLive?.connected) && activeOrgSlugs.has("hardware-services");
+  const foodConnected = Boolean(foodLive?.connected) && activeOrgSlugs.has("the-hungry-moon");
   const activeFeedNames = [
     ...(foodConnected ? ["Hungry Moon"] : []),
     ...(hardwareConnected ? ["Iron Stock"] : []),
@@ -425,8 +427,8 @@ export function DashboardLiveClient({
 
           <OrgContributionDonut
             slices={dashboard.orgContribution}
-            totalRevenueCents={dashboard.mergedOrganizations.reduce(
-              (sum, o) => sum + o.revenue_cents,
+            totalRevenueCents={dashboard.orgContribution.reduce(
+              (sum, slice) => sum + slice.revenueCents,
               0
             )}
             selectedSlug={selectedOrgSlug}
