@@ -97,6 +97,8 @@ function MachinedTooltip({
   );
 }
 
+const ORDERED_TIME_DIMS = new Set(["year", "quarter", "month", "week", "day"]);
+
 export function OlapLinkedChart({
   matrix,
   chartType,
@@ -105,10 +107,32 @@ export function OlapLinkedChart({
   canDrill,
   drillTargetLabel,
 }: OlapLinkedChartProps) {
-  const detailRows = matrix.rows.filter((r) => !r.isSubtotal && !r.isGrandTotal).slice(0, 24);
+  const allDetailRows = matrix.rows.filter((r) => !r.isSubtotal && !r.isGrandTotal);
   const measureMeta = OLAP_MEASURES.find((m) => m.id === matrix.primaryMeasure);
   const isCrossTab = matrix.colKeys.length > 0;
-  const seriesKeys = isCrossTab ? matrix.colKeys.slice(0, 6) : [matrix.primaryMeasure];
+  const rowHasTimeAxis = matrix.rowDims.some((d) => ORDERED_TIME_DIMS.has(d));
+  const colHasTimeAxis = matrix.colDims.some((d) => ORDERED_TIME_DIMS.has(d));
+
+  // Keep null-metric rows (e.g. Toyota Gross Profit without cost prices) out of the chart instead of faking ₱0.
+  const chartableRows = isCrossTab
+    ? allDetailRows.filter((r) => r.metrics[matrix.primaryMeasure] !== null)
+    : allDetailRows.filter((r) => r.metrics[matrix.primaryMeasure] !== null);
+  const omittedNullCount = allDetailRows.length - chartableRows.length;
+
+  // Show latest points on time axes (up to 60 on Line charts) so 2024-2026 data is never cut off.
+  const maxPoints = rowHasTimeAxis && chartType === "line" ? 60 : 24;
+  const detailRows = rowHasTimeAxis
+    ? chartableRows.slice(-maxPoints)
+    : chartableRows.slice(0, maxPoints);
+
+  // Pick the latest 6 columns for time axes, or top 6 columns by total value for non-time axes.
+  const seriesKeys = isCrossTab
+    ? colHasTimeAxis
+      ? matrix.colKeys.slice(-6)
+      : [...matrix.colKeys]
+          .sort((a, b) => (matrix.colTotals[b] ?? 0) - (matrix.colTotals[a] ?? 0))
+          .slice(0, 6)
+    : [matrix.primaryMeasure];
 
   const chartData = detailRows.map((row) => {
     const cleanLabels = row.labels.filter(Boolean);
@@ -118,6 +142,7 @@ export function OlapLinkedChart({
       name: axisLabel.length > 16 ? `${axisLabel.slice(0, 15)}…` : axisLabel,
       fullName,
       rawLabel: row.labels[0] ?? fullName,
+      rowTotal: Number(row.metrics[matrix.primaryMeasure] ?? 0),
     };
     if (isCrossTab) {
       for (const ck of seriesKeys) {
@@ -176,6 +201,13 @@ export function OlapLinkedChart({
                   ? "Click a slice to view by"
                   : "Click a bar to view by"}{" "}
                 {drillTargetLabel}
+              </span>
+            )}
+            {omittedNullCount > 0 && (
+              <span className="rounded-full bg-[#2e200f] px-2.5 py-0.5 text-[10.5px] text-[#f5a524] ring-1 ring-[#f5a524]/30">
+                {matrix.primaryMeasure === "gross_margin_php"
+                  ? `Cost data unavailable for ${omittedNullCount} ${omittedNullCount === 1 ? "row" : "rows"}`
+                  : `${omittedNullCount} ${omittedNullCount === 1 ? "row" : "rows"} have no data`}
               </span>
             )}
           </div>
@@ -269,9 +301,7 @@ export function OlapLinkedChart({
                     name: d.name,
                     fullName: d.fullName,
                     rawLabel: d.rawLabel,
-                    value: isCrossTab
-                      ? seriesKeys.reduce((s, k) => s + Number(d[k] ?? 0), 0)
-                      : Number(d[matrix.primaryMeasure] ?? 0),
+                    value: Number(d.rowTotal ?? d[matrix.primaryMeasure] ?? 0),
                   }))}
                   dataKey="value"
                   nameKey="name"

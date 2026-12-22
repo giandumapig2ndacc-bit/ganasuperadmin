@@ -79,6 +79,13 @@ export function useOlapQuery(
     []
   );
 
+  const prevFacetScopeRef = useRef(
+    JSON.stringify({
+      org_name: initialConfig.filters?.org_name ?? null,
+      sector: initialConfig.filters?.sector ?? null,
+    })
+  );
+
   useEffect(() => {
     const payload = JSON.parse(serverQueryKey) as ReturnType<typeof pickServerPayload>;
     latestPayloadRef.current = payload;
@@ -86,8 +93,15 @@ export function useOlapQuery(
       skipFirstRef.current = false;
       return;
     }
+    const nextFacetScope = JSON.stringify({
+      org_name: payload.filters?.org_name ?? null,
+      sector: payload.filters?.sector ?? null,
+    });
+    const refreshFacets = nextFacetScope !== prevFacetScopeRef.current;
+    prevFacetScopeRef.current = nextFacetScope;
+
     const timer = setTimeout(() => {
-      void runQuery(payload);
+      void runQuery(payload, refreshFacets);
     }, 120);
     return () => clearTimeout(timer);
   }, [serverQueryKey, runQuery]);

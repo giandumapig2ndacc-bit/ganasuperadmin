@@ -725,6 +725,7 @@ export function buildPivotMatrix(result: OlapQueryResult): PivotMatrix {
   for (const row of result.rows ?? []) {
     const hasRowValues = rowDims.some((d) => row[d] !== null && row[d] !== undefined);
     const hasColValues = colDims.some((d) => row[d] !== null && row[d] !== undefined);
+    const hasAllColValues = colDims.every((d) => row[d] !== null && row[d] !== undefined);
 
     if (row.is_grand_total) {
       const metrics: Record<string, number | null> = {};
@@ -736,10 +737,15 @@ export function buildPivotMatrix(result: OlapQueryResult): PivotMatrix {
         isGrandTotal: true,
         cells: {},
         metrics,
-        pctOfTotal: 100,
+        pctOfTotal: row.pct_of_total == null ? 0 : Number(row.pct_of_total),
         runningTotal: null,
         growthPct: null,
       };
+      continue;
+    }
+
+    // Skip partial column subtotals in multi-column CUBE mode (e.g., "Subtotal · 2022-Q1") to prevent garbled columns.
+    if (colDims.length > 1 && hasColValues && !hasAllColValues) {
       continue;
     }
 
@@ -801,6 +807,17 @@ export function buildPivotMatrix(result: OlapQueryResult): PivotMatrix {
 
   const colKeys = Array.from(colKeySet).sort((a, b) => a.localeCompare(b));
   const rows = Array.from(rowMap.values());
+  const TIME_DIMS = new Set<OlapDimId>(["year", "quarter", "month", "week", "day", "weekday"]);
+  const rowHasTimeDim = rowDims.some((d) => TIME_DIMS.has(d));
+  if (colDims.length > 0 && !rowHasTimeDim) {
+    const asc = typeof result.meta.top_n === "number" && result.meta.top_n < 0;
+    rows.sort((a, b) => {
+      if (a.isSubtotal !== b.isSubtotal) return a.isSubtotal ? 1 : -1;
+      const va = a.metrics[primaryMeasure] ?? (asc ? Number.POSITIVE_INFINITY : Number.NEGATIVE_INFINITY);
+      const vb = b.metrics[primaryMeasure] ?? (asc ? Number.POSITIVE_INFINITY : Number.NEGATIVE_INFINITY);
+      return asc ? va - vb : vb - va;
+    });
+  }
 
   return {
     rowDims,

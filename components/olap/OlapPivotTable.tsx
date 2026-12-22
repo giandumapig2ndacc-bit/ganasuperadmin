@@ -80,7 +80,7 @@ export function OlapPivotTable({
       </div>
 
       <div className="max-h-[560px] overflow-auto rounded-[16px] bg-[#060c18] ring-1 ring-white/[0.07] shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] [scrollbar-color:rgba(255,255,255,0.14)_transparent] [scrollbar-width:thin]">
-        {!matrix || (matrix.rows.length === 0 && !matrix.grandTotalRow) ? (
+        {!matrix || matrix.rows.length === 0 ? (
           <p className="px-4 py-14 text-center text-[13px] text-[#607089]">
             No sales match your current filters.
           </p>
@@ -311,7 +311,11 @@ export function OlapPivotTable({
                           matrix.grandTotalRow.metrics[matrix.primaryMeasure]
                         )}
                       </td>
-                      <td className="px-4 py-3.5 text-right font-mono tabular-nums">100%</td>
+                      <td className="px-4 py-3.5 text-right font-mono tabular-nums">
+                        {matrix.grandTotalRow.pctOfTotal != null
+                          ? `${matrix.grandTotalRow.pctOfTotal}%`
+                          : "—"}
+                      </td>
                     </>
                   ) : (
                     <>
@@ -320,7 +324,11 @@ export function OlapPivotTable({
                           {formatOlapMeasure(m, matrix.grandTotalRow?.metrics[m])}
                         </td>
                       ))}
-                      <td className="px-4 py-3.5 text-right font-mono tabular-nums">100%</td>
+                      <td className="px-4 py-3.5 text-right font-mono tabular-nums">
+                        {matrix.grandTotalRow.pctOfTotal != null
+                          ? `${matrix.grandTotalRow.pctOfTotal}%`
+                          : "—"}
+                      </td>
                       <td className="px-4 py-3.5 text-right font-mono">—</td>
                       {compare && <td className="px-4 py-3.5 text-right font-mono">—</td>}
                     </>

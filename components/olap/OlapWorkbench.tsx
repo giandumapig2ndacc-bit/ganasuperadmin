@@ -90,9 +90,17 @@ export function OlapWorkbench({
   const [axisPicker, setAxisPicker] = useState<"row_dims" | "col_dims">("row_dims");
   const [activeFacetDim, setActiveFacetDim] = useState<OlapDimId>("org_name");
 
-  const visibleFacetValues = (facets[activeFacetDim as keyof OlapFacets] as string[] | undefined) ?? [];
+  const rawFacetValues = (facets[activeFacetDim as keyof OlapFacets] as string[] | undefined) ?? [];
+  const activeFilterRaw = config.filters[activeFacetDim];
+  const selectedFacetValues = Array.isArray(activeFilterRaw)
+    ? activeFilterRaw
+    : typeof activeFilterRaw === "string" && activeFilterRaw
+    ? [activeFilterRaw]
+    : [];
+  const visibleFacetValues = Array.from(new Set([...rawFacetValues, ...selectedFacetValues]));
   const hasCustomTopN =
     typeof config.top_n === "number" && config.top_n !== 0 && !STANDARD_TOP_N.includes(config.top_n);
+  const isCrossTab = config.col_dims.length > 0;
 
   return (
     <DoubleBezel
@@ -259,13 +267,15 @@ export function OlapWorkbench({
               id="olap-compare-mode"
               name="olap_compare_mode"
               aria-label="Growth comparison"
-              value={config.compare ?? ""}
+              disabled={isCrossTab}
+              title={isCrossTab ? "Clear Columns to view Growth %" : "Compare against prior period"}
+              value={isCrossTab ? "" : config.compare ?? ""}
               onChange={(e) =>
                 setConfig((prev) => ({ ...prev, compare: e.target.value as OlapCompareMode }))
               }
-              className="h-[34px] min-w-0 cursor-pointer rounded-full bg-[#060c18] px-2.5 text-[11px] text-[#f4f7fb] ring-1 ring-white/[0.1] [color-scheme:dark] focus:ring-[#f5a524]/50 focus:outline-none"
+              className="h-[34px] min-w-0 cursor-pointer rounded-full bg-[#060c18] px-2.5 text-[11px] text-[#f4f7fb] ring-1 ring-white/[0.1] [color-scheme:dark] focus:ring-[#f5a524]/50 focus:outline-none disabled:cursor-not-allowed disabled:opacity-45"
             >
-              <option value="">Growth: Off</option>
+              <option value="">{isCrossTab ? "Growth: Clear cols" : "Growth: Off"}</option>
               <option value="MoM">Growth: Monthly %</option>
               <option value="QoQ">Growth: Quarterly %</option>
               <option value="YoY">Growth: Yearly %</option>

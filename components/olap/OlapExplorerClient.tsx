@@ -172,8 +172,13 @@ export function OlapExplorerClient({
     });
   }
 
+  function promoteMeasure(measures: OlapMeasureId[], target: OlapMeasureId): OlapMeasureId[] {
+    return [target, ...measures.filter((m) => m !== target)];
+  }
+
   function toggleAxisDim(axis: "row_dims" | "col_dims", id: OlapDimId) {
     const other = axis === "row_dims" ? "col_dims" : "row_dims";
+    if (axis === "row_dims") setDrillPath([]);
     setConfig((prev) => {
       const current = prev[axis];
       const has = current.includes(id);
@@ -189,8 +194,22 @@ export function OlapExplorerClient({
         pushToast("At most 5 total fields per report", "error");
         return prev;
       }
+      // When slicing by order status without a Completed-only filter, show All Sales so Pending/Cancelled aren't ₱0.
+      const statusFilter = prev.filters.status_group;
+      const isCompletedOnly =
+        Array.isArray(statusFilter)
+          ? statusFilter.length === 1 && statusFilter[0] === "Completed"
+          : statusFilter === "Completed";
+      const nextMeasures =
+        (id === "status_group" || id === "raw_status") &&
+        prev.measures[0] === "completed_revenue_php" &&
+        !isCompletedOnly
+          ? promoteMeasure(prev.measures, "revenue_php")
+          : prev.measures;
+
       return {
         ...prev,
+        measures: nextMeasures,
         [axis]: [...current, id],
         [other]: prev[other].filter((d) => d !== id),
       };
@@ -220,7 +239,27 @@ export function OlapExplorerClient({
       const nextFilters = { ...prev.filters };
       if (next.length === 0) delete nextFilters[dim];
       else nextFilters[dim] = next;
-      return { ...prev, filters: nextFilters };
+
+      // Auto-select a matching primary metric when filtering exclusively to Pending or Cancelled orders so rows aren't ₱0.
+      let nextMeasures = prev.measures;
+      if (dim === "status_group") {
+        const onlyPending = next.length === 1 && next[0] === "Active Pipeline";
+        const onlyCancelled = next.length === 1 && next[0] === "Cancelled / Voided";
+        if (onlyPending && prev.measures[0] === "completed_revenue_php") {
+          nextMeasures = promoteMeasure(prev.measures, "pipeline_revenue_php");
+        } else if (onlyCancelled && prev.measures[0] === "completed_revenue_php") {
+          nextMeasures = promoteMeasure(prev.measures, "refund_or_void_php");
+        } else if (
+          !onlyPending &&
+          !onlyCancelled &&
+          (prev.measures[0] === "pipeline_revenue_php" || prev.measures[0] === "refund_or_void_php") &&
+          prev.measures.includes("completed_revenue_php")
+        ) {
+          nextMeasures = promoteMeasure(prev.measures, "completed_revenue_php");
+        }
+      }
+
+      return { ...prev, measures: nextMeasures, filters: nextFilters };
     });
   }
 
@@ -378,6 +417,30 @@ export function OlapExplorerClient({
     .filter(Boolean)
     .join(" ");
 
+  const completedRevTotal = Number(totals?.completed_revenue_php ?? 0);
+  const grossRevTotal = Number(totals?.revenue_php ?? completedRevTotal);
+  const orderCountTotal = Number(totals?.order_count ?? 0);
+  const aovTotal = Number(totals?.avg_order_value_php ?? 0);
+  const showNonCompletedRev = completedRevTotal === 0 && grossRevTotal > 0;
+  const activeStatusFilter = config.filters.status_group;
+  const activeStatusSingle = Array.isArray(activeStatusFilter)
+    ? activeStatusFilter.length === 1
+      ? activeStatusFilter[0]
+      : null
+    : activeStatusFilter ?? null;
+  const headlineRevenueValue = showNonCompletedRev ? grossRevTotal : completedRevTotal;
+  const headlineRevenueLabel = showNonCompletedRev
+    ? activeStatusSingle === "Active Pipeline"
+      ? "Pending sales"
+      : activeStatusSingle === "Cancelled / Voided"
+      ? "Cancelled / refunded"
+      : "Total sales"
+    : "Total revenue";
+  const headlineAovValue =
+    aovTotal === 0 && showNonCompletedRev && orderCountTotal > 0
+      ? Math.round((grossRevTotal / orderCountTotal) * 100) / 100
+      : aovTotal;
+
   return (
     <>
       <header className="animate-reveal flex flex-col gap-5">
@@ -503,22 +566,22 @@ export function OlapExplorerClient({
         <KpiCard
           featured
           delayMs={50}
-          label="Total revenue"
-          value={formatRevenueCompact(Math.round(Number(totals?.completed_revenue_php ?? 0) * 100))}
+          label={headlineRevenueLabel}
+          value={formatRevenueCompact(Math.round(headlineRevenueValue * 100))}
           detail={
             lastGrowthPct !== null
-              ? `${formatOlapMeasure("completed_revenue_php", Number(totals?.completed_revenue_php ?? 0))} · ${lastGrowthPct >= 0 ? "+" : ""}${lastGrowthPct}% ${COMPARE_LABELS[config.compare ?? ""] ?? config.compare}`
+              ? `${formatOlapMeasure("completed_revenue_php", headlineRevenueValue)} · ${lastGrowthPct >= 0 ? "+" : ""}${lastGrowthPct}% ${COMPARE_LABELS[config.compare ?? ""] ?? config.compare}`
               : activeFilterEntries.length > 0
-              ? `${formatOlapMeasure("completed_revenue_php", Number(totals?.completed_revenue_php ?? 0))} · ${activeFilterEntries.length} filter${activeFilterEntries.length === 1 ? "" : "s"}`
-              : `${formatOlapMeasure("completed_revenue_php", Number(totals?.completed_revenue_php ?? 0))} total`
+              ? `${formatOlapMeasure("completed_revenue_php", headlineRevenueValue)} · ${activeFilterEntries.length} filter${activeFilterEntries.length === 1 ? "" : "s"}`
+              : `${formatOlapMeasure("completed_revenue_php", headlineRevenueValue)} total`
           }
           icon="peso-sign"
         />
         <KpiCard
           delayMs={100}
           label="Total orders"
-          value={formatOlapMeasure("order_count", Number(totals?.order_count ?? 0))}
-          detail={`All sales ${formatOlapMeasure("revenue_php", Number(totals?.revenue_php ?? totals?.completed_revenue_php ?? 0))}`}
+          value={formatOlapMeasure("order_count", orderCountTotal)}
+          detail={`All sales ${formatOlapMeasure("revenue_php", grossRevTotal)}`}
           icon="check-circle"
         />
         <KpiCard
@@ -531,10 +594,12 @@ export function OlapExplorerClient({
         <KpiCard
           delayMs={200}
           label="Average order"
-          value={formatOlapMeasure("avg_order_value_php", Number(totals?.avg_order_value_php ?? 0))}
+          value={formatOlapMeasure("avg_order_value_php", headlineAovValue)}
           detail={
-            config.compare
+            config.compare && config.col_dims.length === 0
               ? `Growth: ${COMPARE_LABELS[config.compare] ?? config.compare}`
+              : showNonCompletedRev
+              ? "All sales / orders"
               : "Revenue / completed orders"
           }
           icon="gauge"
