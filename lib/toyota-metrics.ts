@@ -154,6 +154,17 @@ export function createToyotaBroadcastHub(deps: {
     try {
       const payload = await deps.fetchSnapshot();
       broadcast({ type: "snapshot", payload });
+    } catch (err) {
+      broadcast({
+        type: "snapshot",
+        payload: {
+          connected: false,
+          fetchedAt: new Date().toISOString(),
+          adminUrl: "",
+          error: err instanceof Error ? err.message : "Live feed fetch failed.",
+          snapshot: null,
+        },
+      });
     } finally {
       inflight = false;
       if (rerunPending && listeners.size > 0) {

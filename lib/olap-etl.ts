@@ -474,14 +474,15 @@ export function normalizeFoodForOlap(
     }
 
     const catSum = catEntries.reduce((s, [, v]) => s + num(v), 0);
-    const scale = catSum > 0 && rev > 0 ? rev / catSum : 1;
+    const scale = catSum > 0 ? rev / catSum : 0;
     const catRevs = catEntries.map(([, amount]) => round2(num(amount) * scale));
-    const orderShares = allocateIntegersByWeight(ord, catRevs);
+    const rawWeights = catEntries.map(([, amount]) => num(amount));
+    const orderShares = allocateIntegersByWeight(ord, catSum > 0 ? rawWeights : catRevs);
 
-    catEntries.forEach(([catName], idx) => {
+    catEntries.forEach(([catName, rawAmount], idx) => {
       const catRev = catRevs[idx];
       const catOrders = orderShares[idx] ?? 0;
-      const catRefund = catSum > 0 ? round2((refunds * catRev) / Math.max(1, rev)) : 0;
+      const catRefund = catSum > 0 ? round2((refunds * num(rawAmount)) / catSum) : 0;
       rows.push({
         source_row_key: `food:daily:${dayStr}:${catName}`,
         org_slug: "the-hungry-moon",

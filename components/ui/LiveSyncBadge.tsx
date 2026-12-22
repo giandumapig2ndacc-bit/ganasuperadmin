@@ -18,6 +18,15 @@ export function useLiveFeed(
   const [refreshing, setRefreshing] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
   const seqRef = useRef(0);
+  const prevStreamUrlRef = useRef(streamUrl);
+
+  useEffect(() => {
+    if (prevStreamUrlRef.current !== streamUrl) {
+      prevStreamUrlRef.current = streamUrl;
+      setLive(initial);
+      setStreamStatus(initial?.connected ? "connecting" : "offline");
+    }
+  }, [streamUrl, initial]);
 
   const refresh = useCallback(async () => {
     if (!enabled) return;

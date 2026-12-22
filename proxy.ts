@@ -38,7 +38,12 @@ export async function proxy(request: NextRequest) {
   });
 
   if (target) {
-    return NextResponse.redirect(new URL(target, request.url));
+    const redirectResponse = NextResponse.redirect(new URL(target, request.url));
+    // Preserve any rotated Supabase auth cookies written during getUser() token refresh.
+    for (const cookie of response.cookies.getAll()) {
+      redirectResponse.cookies.set(cookie);
+    }
+    return redirectResponse;
   }
 
   return response;

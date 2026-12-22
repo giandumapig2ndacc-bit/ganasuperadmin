@@ -1,10 +1,13 @@
 import { after, NextResponse } from "next/server";
 import { authorizeSuperAdminLiveAccess } from "@/lib/external-supabase";
+import { authorizeSuperAdminCheck } from "@/lib/routing";
 import { saveDbSnapshot } from "@/lib/snapshot-cache";
 import { createClient } from "@/lib/supabase/server";
 import type { ToyotaLiveResult, ToyotaRealtimeEvent } from "@/lib/toyota-metrics";
 
 const encoder = new TextEncoder();
+// Close cleanly before Vercel serverless timeouts so EventSource reconnects and re-validates session auth.
+const MAX_SSE_LIFETIME_MS = 50_000;
 
 function formatSse(event: string, data: unknown): Uint8Array {
   return encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
@@ -50,6 +53,7 @@ export async function handleLiveSseResponse(
     start(controller) {
       let closed = false;
       let keepAliveTimer: ReturnType<typeof setInterval> | null = null;
+      let maxLifetimeTimer: ReturnType<typeof setTimeout> | null = null;
       let unsubscribe: (() => void) | null = null;
 
       const sendChunk = (chunk: Uint8Array) => {
@@ -67,6 +71,10 @@ export async function handleLiveSseResponse(
         if (keepAliveTimer) {
           clearInterval(keepAliveTimer);
           keepAliveTimer = null;
+        }
+        if (maxLifetimeTimer) {
+          clearTimeout(maxLifetimeTimer);
+          maxLifetimeTimer = null;
         }
         unsubscribe?.();
         unsubscribe = null;
@@ -92,16 +100,42 @@ export async function handleLiveSseResponse(
       });
 
       // Push initial live snapshot (reusing recent 15s cache or deduped in-flight fetch) and persist to DB cache.
-      void getRecentSnapshot(auth.orgId).then((initial) => {
-        if (initial.connected && initial.snapshot) {
-          void saveDbSnapshot(supabase, orgSlug, initial);
-        }
-        sendChunk(formatSse("snapshot", initial));
-      });
+      void getRecentSnapshot(auth.orgId)
+        .then((initial) => {
+          if (initial.connected && initial.snapshot) {
+            void saveDbSnapshot(supabase, orgSlug, initial);
+          }
+          sendChunk(formatSse("snapshot", initial));
+        })
+        .catch((err) => {
+          sendChunk(
+            formatSse("snapshot", {
+              connected: false,
+              fetchedAt: new Date().toISOString(),
+              adminUrl: "",
+              error: err instanceof Error ? err.message : "Live snapshot fetch failed.",
+              snapshot: null,
+            })
+          );
+        });
 
       keepAliveTimer = setInterval(() => {
-        sendChunk(encoder.encode(": keepalive\n\n"));
+        void supabase.auth
+          .getUser()
+          .then(({ data: { user } }) => {
+            if (!authorizeSuperAdminCheck(user).ok) {
+              sendChunk(formatSse("status", { status: "offline" }));
+              cleanup();
+              return;
+            }
+            sendChunk(encoder.encode(": keepalive\n\n"));
+          })
+          .catch(() => {
+            cleanup();
+          });
       }, 20_000);
+
+      maxLifetimeTimer = setTimeout(cleanup, MAX_SSE_LIFETIME_MS);
     },
     cancel() {
       cleanupFn?.();

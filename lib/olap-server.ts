@@ -22,14 +22,27 @@ const SUBSIDIARY_META = {
   "the-hungry-moon": { name: "The Hungry Moon", sector: "Culinary & Hospitality", accent: "#f97316" },
 } as const;
 
-export async function runOlapCubeRefresh(supabase: SupabaseClient): Promise<{
+type OlapCubeRefreshResult = {
   ok: boolean;
   refreshed_at?: string;
   fact_rows?: number;
   subsidiary_status: Record<string, OlapSubsidiarySyncEntry>;
   duration_ms: number;
   error?: string;
-}> {
+};
+
+let inFlightRefresh: Promise<OlapCubeRefreshResult> | null = null;
+
+export function runOlapCubeRefresh(supabase: SupabaseClient): Promise<OlapCubeRefreshResult> {
+  if (inFlightRefresh) return inFlightRefresh;
+  const run = executeOlapCubeRefresh(supabase).finally(() => {
+    if (inFlightRefresh === run) inFlightRefresh = null;
+  });
+  inFlightRefresh = run;
+  return run;
+}
+
+async function executeOlapCubeRefresh(supabase: SupabaseClient): Promise<OlapCubeRefreshResult> {
   const startedAt = Date.now();
   const [toyotaRaw, hardwareRaw, foodRaw, dbSnapshots, toyotaCnt, hardwareCnt, foodCnt] =
     await Promise.all([

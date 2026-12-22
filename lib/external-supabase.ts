@@ -247,9 +247,10 @@ export function createExternalSupabaseConnector(cfg: ExternalConnectorConfig) {
       if (isAuthErr && hasCachedToken()) {
         clearToken();
         const retry = await getClient();
-        if (retry.client) {
-          results = await queryTables(retry.client);
+        if (!retry.client) {
+          return { ok: false, error: retry.error ?? firstErr.message };
         }
+        results = await queryTables(retry.client);
       }
 
       const queryErr = results.find((r) => r.error)?.error;
@@ -346,56 +347,70 @@ export function createExternalRealtimeSubscriber(opts: {
         cleanupAttempt?.();
         cleanupAttempt = null;
 
-        const cfg = await opts.getRealtimeConfig();
-        if (closed) return;
-        if ("error" in cfg) {
-          onStatus("offline");
-          scheduleRetry();
-          return;
-        }
-
-        const rtClient = createClient(cfg.url, cfg.apiKey, {
-          auth: { persistSession: false, autoRefreshToken: false },
-        });
-        await rtClient.realtime.setAuth(cfg.accessToken);
-        if (closed) {
-          await rtClient.realtime.disconnect();
-          return;
-        }
-
-        const channel = rtClient.channel(opts.channelName);
-        for (const table of opts.tables) {
-          channel.on(
-            "postgres_changes",
-            { event: "*", schema: "public", table },
-            () => onChange()
-          );
-        }
-
-        channel.subscribe((status) => {
+        try {
+          const cfg = await opts.getRealtimeConfig();
           if (closed) return;
-          if (status === "SUBSCRIBED") {
-            onStatus("live");
-          } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+          if ("error" in cfg) {
+            onStatus("offline");
+            scheduleRetry();
+            return;
+          }
+
+          const rtClient = createClient(cfg.url, cfg.apiKey, {
+            auth: { persistSession: false, autoRefreshToken: false },
+          });
+          await rtClient.realtime.setAuth(cfg.accessToken);
+          if (closed) {
+            await rtClient.realtime.disconnect();
+            return;
+          }
+
+          const channel = rtClient.channel(opts.channelName);
+          for (const table of opts.tables) {
+            channel.on(
+              "postgres_changes",
+              { event: "*", schema: "public", table },
+              () => onChange()
+            );
+          }
+
+          channel.subscribe((status) => {
+            if (closed) return;
+            if (status === "SUBSCRIBED") {
+              onStatus("live");
+            } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+              onStatus("reconnecting");
+              scheduleRetry();
+            }
+          });
+
+          const refreshTimer = cfg.expiresAtMs
+            ? setInterval(async () => {
+                try {
+                  const nextCfg = await opts.getRealtimeConfig(true);
+                  if (!closed && !("error" in nextCfg)) {
+                    await rtClient.realtime.setAuth(nextCfg.accessToken);
+                  }
+                } catch {
+                  if (!closed) {
+                    onStatus("reconnecting");
+                    scheduleRetry();
+                  }
+                }
+              }, 40 * 60_000)
+            : null;
+
+          cleanupAttempt = () => {
+            if (refreshTimer) clearInterval(refreshTimer);
+            void rtClient.removeChannel(channel);
+            void rtClient.realtime.disconnect();
+          };
+        } catch {
+          if (!closed) {
             onStatus("reconnecting");
             scheduleRetry();
           }
-        });
-
-        const refreshTimer = cfg.expiresAtMs
-          ? setInterval(async () => {
-              const nextCfg = await opts.getRealtimeConfig(true);
-              if (!closed && !("error" in nextCfg)) {
-                await rtClient.realtime.setAuth(nextCfg.accessToken);
-              }
-            }, 40 * 60_000)
-          : null;
-
-        cleanupAttempt = () => {
-          if (refreshTimer) clearInterval(refreshTimer);
-          void rtClient.removeChannel(channel);
-          void rtClient.realtime.disconnect();
-        };
+        }
       };
 
       void connect();

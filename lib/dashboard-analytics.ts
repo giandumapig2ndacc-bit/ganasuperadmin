@@ -109,12 +109,14 @@ export function computeCentralDashboardData(input: {
     };
   });
 
+  const activeOrganizations = mergedOrganizations.filter((o) => o.status === "ACTIVE");
+
   const selectedOrg =
     selectedOrgSlug === "ALL"
       ? null
       : mergedOrganizations.find((o) => o.slug === selectedOrgSlug) ?? null;
 
-  const scopedOrganizations = selectedOrg ? [selectedOrg] : mergedOrganizations;
+  const scopedOrganizations = selectedOrg ? [selectedOrg] : activeOrganizations;
 
   const groupRevenueCents = scopedOrganizations.reduce((sum, o) => sum + o.revenue_cents, 0);
   const exactRevenuePhp = Math.round(groupRevenueCents / 100);
@@ -122,9 +124,10 @@ export function computeCentralDashboardData(input: {
   const customers = scopedOrganizations.reduce((sum, o) => sum + o.customers_count, 0);
   const avgDealCents = closedDeals > 0 ? Math.round(groupRevenueCents / closedDeals) : 0;
 
-  const includesToyota = !selectedOrg || selectedOrg.slug === "toyota-dealership";
-  const includesHardware = !selectedOrg || selectedOrg.slug === "hardware-services";
-  const includesFood = !selectedOrg || selectedOrg.slug === "the-hungry-moon";
+  const scopedSlugs = new Set(scopedOrganizations.map((o) => o.slug));
+  const includesToyota = scopedSlugs.has("toyota-dealership");
+  const includesHardware = scopedSlugs.has("hardware-services");
+  const includesFood = scopedSlugs.has("the-hungry-moon");
   const toyotaCloseRatePct = includesToyota && toyotaSnap ? toyotaSnap.closeRatePct : null;
   const hardwareCloseRatePct = includesHardware && hardwareSnap ? hardwareSnap.closeRatePct : null;
   const foodCloseRatePct = includesFood && foodSnap ? foodSnap.closeRatePct : null;
@@ -161,12 +164,16 @@ export function computeCentralDashboardData(input: {
   const monthlySeries = sliceCount > 0 ? rawMonthly.slice(-sliceCount) : [];
   const periodRevenuePhp = monthlySeries.reduce((sum, m) => sum + m.revenue, 0);
 
-  // Organization contribution donut always compares across all active orgs.
+  // Organization contribution donut compares across all active orgs (plus selected org if inactive).
+  const contributionOrgs =
+    selectedOrg && selectedOrg.status !== "ACTIVE"
+      ? [...activeOrganizations, selectedOrg]
+      : activeOrganizations;
   const totalAllRevenueCents = Math.max(
     1,
-    mergedOrganizations.reduce((sum, o) => sum + o.revenue_cents, 0)
+    contributionOrgs.reduce((sum, o) => sum + o.revenue_cents, 0)
   );
-  const orgContribution: OrgContributionSlice[] = [...mergedOrganizations]
+  const orgContribution: OrgContributionSlice[] = [...contributionOrgs]
     .sort((a, b) => b.revenue_cents - a.revenue_cents)
     .map((org, idx) => ({
       id: org.id,

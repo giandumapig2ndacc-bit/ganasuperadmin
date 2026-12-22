@@ -103,19 +103,17 @@ export function DashboardLiveClient({
       if (scopedOrgId && log.organization_id !== scopedOrgId) return false;
       return true;
     });
-    const includeToyotaLogs =
-      selectedOrgSlug === "ALL" || selectedOrgSlug === "toyota-dealership";
-    const includeHardwareLogs =
-      selectedOrgSlug === "ALL" || selectedOrgSlug === "hardware-services";
-    const includeFoodLogs =
-      selectedOrgSlug === "ALL" || selectedOrgSlug === "the-hungry-moon";
+    const scopedSlugs = new Set(dashboard.scopedOrganizations.map((o) => o.slug));
+    const includeToyotaLogs = scopedSlugs.has("toyota-dealership");
+    const includeHardwareLogs = scopedSlugs.has("hardware-services");
+    const includeFoodLogs = scopedSlugs.has("the-hungry-moon");
     const liveFeedLogs = [
       ...(includeToyotaLogs ? toyotaSnap?.activities ?? [] : []),
       ...(includeHardwareLogs ? hardwareSnap?.activities ?? [] : []),
       ...(includeFoodLogs ? foodSnap?.activities ?? [] : []),
     ];
     return [...liveFeedLogs, ...baseLogs]
-      .sort((a, b) => (b.created_at ?? "").localeCompare(a.created_at ?? ""))
+      .sort((a, b) => (Date.parse(b.created_at ?? "") || 0) - (Date.parse(a.created_at ?? "") || 0))
       .slice(0, 4);
   }, [
     activityLogs,
@@ -125,7 +123,7 @@ export function DashboardLiveClient({
     toyotaOrgId,
     hardwareOrgId,
     foodOrgId,
-    selectedOrgSlug,
+    dashboard.scopedOrganizations,
     dashboard.selectedOrg,
   ]);
 

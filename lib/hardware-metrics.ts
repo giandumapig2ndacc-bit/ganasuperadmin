@@ -285,7 +285,7 @@ export function computeHardwareSnapshot(
     };
   });
 
-  // Central analytics: monthly revenue from completed orders + real sold items/categories from order_items
+  // Central analytics: monthly revenue from completed orders + order-total-reconciled sold items/categories
   const monthAgg = new Map<string, { revenue: number; deals: number }>();
   const completedOrderIds = new Set<string>();
   for (const o of completedOrders) {
@@ -299,34 +299,69 @@ export function computeHardwareSnapshot(
     }
   }
 
-  const productAgg = new Map<string, ToyotaTopProduct>();
-  const categoryAgg = new Map<string, ToyotaCategoryStat>();
+  const itemsByOrderId = new Map<string, HardwareOrderItemRow[]>();
   for (const item of orderItems) {
     if (!completedOrderIds.has(item.order_id)) continue;
-    const prod = item.product_id ? prodById.get(item.product_id) : undefined;
-    const category = (prod?.category_id && catNameById.get(prod.category_id)) || "Hardware";
-    const name = (item.product_name ?? prod?.name ?? "Hardware item").trim();
-    const units = Math.max(1, Number(item.quantity ?? 1) || 1);
-    const revenue = Math.max(
-      0,
-      Number(item.line_total ?? (Number(item.unit_price ?? 0) || 0) * units) || 0
-    );
+    const list = itemsByOrderId.get(item.order_id);
+    if (list) list.push(item);
+    else itemsByOrderId.set(item.order_id, [item]);
+  }
 
-    const currProd = productAgg.get(name) ?? {
-      name,
-      category,
-      units: 0,
-      revenue: 0,
-      orgName: "Hardware Services",
-    };
-    currProd.units += units;
-    currProd.revenue += revenue;
-    productAgg.set(name, currProd);
+  const productAgg = new Map<string, ToyotaTopProduct>();
+  const categoryAgg = new Map<string, ToyotaCategoryStat>();
+  for (const o of completedOrders) {
+    const orderTotal = Math.max(0, Number(o.total ?? 0) || 0);
+    const items = itemsByOrderId.get(o.id) ?? [];
+    if (items.length === 0) {
+      if (orderTotal > 0) {
+        const currCat = categoryAgg.get("Hardware") ?? { category: "Hardware", units: 0, revenue: 0 };
+        currCat.units += 1;
+        currCat.revenue = Math.round((currCat.revenue + orderTotal) * 100) / 100;
+        categoryAgg.set("Hardware", currCat);
+      }
+      continue;
+    }
 
-    const currCat = categoryAgg.get(category) ?? { category, units: 0, revenue: 0 };
-    currCat.units += units;
-    currCat.revenue += revenue;
-    categoryAgg.set(category, currCat);
+    const rawLineSum = items.reduce((sum, item) => {
+      const units = Math.max(1, Number(item.quantity ?? 1) || 1);
+      const lineRev = Math.max(
+        0,
+        Number(item.line_total ?? (Number(item.unit_price ?? 0) || 0) * units) || 0
+      );
+      return sum + lineRev;
+    }, 0);
+    const scale = rawLineSum > 0 ? orderTotal / rawLineSum : 0;
+
+    for (const item of items) {
+      const prod = item.product_id ? prodById.get(item.product_id) : undefined;
+      const category = (prod?.category_id && catNameById.get(prod.category_id)) || "Hardware";
+      const name = (item.product_name ?? prod?.name ?? "Hardware item").trim();
+      const units = Math.max(1, Number(item.quantity ?? 1) || 1);
+      const rawLineRev = Math.max(
+        0,
+        Number(item.line_total ?? (Number(item.unit_price ?? 0) || 0) * units) || 0
+      );
+      const revenue =
+        rawLineSum > 0
+          ? Math.round(rawLineRev * scale * 100) / 100
+          : Math.round((orderTotal / items.length) * 100) / 100;
+
+      const currProd = productAgg.get(name) ?? {
+        name,
+        category,
+        units: 0,
+        revenue: 0,
+        orgName: "Hardware Services",
+      };
+      currProd.units += units;
+      currProd.revenue = Math.round((currProd.revenue + revenue) * 100) / 100;
+      productAgg.set(name, currProd);
+
+      const currCat = categoryAgg.get(category) ?? { category, units: 0, revenue: 0 };
+      currCat.units += units;
+      currCat.revenue = Math.round((currCat.revenue + revenue) * 100) / 100;
+      categoryAgg.set(category, currCat);
+    }
   }
 
   const monthlyRevenue: ToyotaMonthlyPoint[] = Array.from(monthAgg.entries())
@@ -369,7 +404,7 @@ export function computeHardwareSnapshot(
   });
 
   const activities = [...orderActivities, ...moveActivities]
-    .sort((a, b) => b.created_at.localeCompare(a.created_at))
+    .sort((a, b) => (Date.parse(b.created_at ?? "") || 0) - (Date.parse(a.created_at ?? "") || 0))
     .slice(0, 5);
 
   const summaryPanels: OrgSummaryPanel[] = [

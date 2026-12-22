@@ -527,7 +527,11 @@ export function computeFoodSnapshot(
     });
 
   const resActivities: ActivityLog[] = [...reservations]
-    .sort((a, b) => (b.updated_at ?? b.data?.date ?? "").localeCompare(a.updated_at ?? a.data?.date ?? ""))
+    .sort(
+      (a, b) =>
+        (Date.parse(b.updated_at ?? b.data?.date ?? "") || 0) -
+        (Date.parse(a.updated_at ?? a.data?.date ?? "") || 0)
+    )
     .slice(0, 3)
     .map((row) => {
       const r = row.data ?? {};
@@ -543,7 +547,11 @@ export function computeFoodSnapshot(
     });
 
   const wasteActivities: ActivityLog[] = [...wastage]
-    .sort((a, b) => (b.updated_at ?? b.data?.date ?? "").localeCompare(a.updated_at ?? a.data?.date ?? ""))
+    .sort(
+      (a, b) =>
+        (Date.parse(b.updated_at ?? b.data?.date ?? "") || 0) -
+        (Date.parse(a.updated_at ?? a.data?.date ?? "") || 0)
+    )
     .slice(0, 2)
     .map((row) => {
       const w = row.data ?? {};
@@ -559,7 +567,7 @@ export function computeFoodSnapshot(
     });
 
   const activities = [...orderActivities, ...resActivities, ...wasteActivities]
-    .sort((a, b) => b.created_at.localeCompare(a.created_at))
+    .sort((a, b) => (Date.parse(b.created_at ?? "") || 0) - (Date.parse(a.created_at ?? "") || 0))
     .slice(0, 5);
 
   const vipCount = customers.filter((c) => norm(c.data?.segment) === "vip").length;

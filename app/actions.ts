@@ -310,20 +310,47 @@ export async function saveOlapViewAction(
     ? config.col_dims.filter((d): d is string => typeof d === "string" && allowedDims.has(d))
     : [];
 
-  if (rawMeasures.length === 0 || rawRowDims.length + rawColDims.length === 0) {
-    return { ok: false, error: "View must include at least one valid measure and dimension." };
+  if (rawMeasures.length === 0 || rawRowDims.length === 0) {
+    return { ok: false, error: "View must include at least one valid measure and row dimension." };
+  }
+
+  const rawFilters =
+    config?.filters && typeof config.filters === "object" && !Array.isArray(config.filters)
+      ? (config.filters as Record<string, unknown>)
+      : {};
+  const sanitizedFilters: Record<string, string | string[]> = {};
+  for (const [key, value] of Object.entries(rawFilters)) {
+    if (key === "date_from" || key === "date_to") {
+      if (typeof value === "string") {
+        const trimmed = value.trim();
+        if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) sanitizedFilters[key] = trimmed;
+      }
+      continue;
+    }
+    if (!allowedDims.has(key)) continue;
+    if (typeof value === "string") {
+      const trimmed = value.trim().slice(0, 120);
+      if (trimmed) sanitizedFilters[key] = trimmed;
+    } else if (Array.isArray(value)) {
+      const cleaned = value
+        .filter((v): v is string => typeof v === "string")
+        .map((v) => v.trim().slice(0, 120))
+        .filter(Boolean)
+        .slice(0, 50);
+      if (cleaned.length > 0) sanitizedFilters[key] = cleaned;
+    }
   }
 
   const sanitizedConfig = {
     measures: rawMeasures,
     row_dims: rawRowDims,
     col_dims: rawColDims,
-    filters:
-      config?.filters && typeof config.filters === "object" && !Array.isArray(config.filters)
-        ? config.filters
-        : {},
+    filters: sanitizedFilters,
     mode: config?.mode === "cube" ? "cube" : "rollup",
-    top_n: typeof config?.top_n === "number" && Number.isFinite(config.top_n) ? config.top_n : null,
+    top_n:
+      typeof config?.top_n === "number" && Number.isFinite(config.top_n)
+        ? Math.trunc(Math.max(-10000, Math.min(10000, config.top_n)))
+        : null,
     compare:
       config?.compare === "MoM" || config?.compare === "QoQ" || config?.compare === "YoY"
         ? config.compare
@@ -352,8 +379,15 @@ export async function deleteOlapViewAction(viewId: string): Promise<ActionResult
   const guard = await requireSuperAdmin("Only Super Admins can delete OLAP views.");
   if (!guard.ok) return { ok: false, error: guard.error };
 
-  const { error } = await guard.supabase.from("sa_olap_saved_views").delete().eq("id", viewId);
+  const { data, error } = await guard.supabase
+    .from("sa_olap_saved_views")
+    .delete()
+    .eq("id", viewId)
+    .select("id");
   if (error) return { ok: false, error: error.message };
+  if (!data || data.length === 0) {
+    return { ok: false, error: "Saved view not found or not permitted." };
+  }
   revalidatePath("/olap");
   return { ok: true };
 }

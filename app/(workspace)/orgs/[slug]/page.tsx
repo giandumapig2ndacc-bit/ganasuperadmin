@@ -45,6 +45,7 @@ async function OrgWorkspaceContent({ params }: { params: Promise<{ slug: string 
 
   return (
     <OrgWorkspaceClient
+      key={organization.id}
       organization={organization}
       records={(recordsData ?? []) as OrgRecord[]}
       stages={(stagesData ?? []) as PipelineStage[]}
