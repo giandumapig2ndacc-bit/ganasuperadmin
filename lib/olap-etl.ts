@@ -325,7 +325,7 @@ export function normalizeToyotaForOlap(
       vehicleByName.get(vKey.replace(/^toyota\s+/, "")) ?? {
         category: "Vehicle",
         year: "Standard",
-        stockNo: s.reference ?? "—",
+        stockNo: "—",
       };
 
     const saleDate = resolveManilaDay(s.sale_date) ?? fallbackDate;
@@ -896,12 +896,49 @@ export function buildPivotMatrix(result: OlapQueryResult): PivotMatrix {
   const rowHasTimeDim = rowDims.some((d) => TIME_DIMS.has(d));
   if (colDims.length > 0 && !rowHasTimeDim) {
     const asc = typeof result.meta.top_n === "number" && result.meta.top_n < 0;
-    rows.sort((a, b) => {
-      if (a.isSubtotal !== b.isSubtotal) return a.isSubtotal ? 1 : -1;
-      const va = a.metrics[primaryMeasure] ?? (asc ? Number.POSITIVE_INFINITY : Number.NEGATIVE_INFINITY);
-      const vb = b.metrics[primaryMeasure] ?? (asc ? Number.POSITIVE_INFINITY : Number.NEGATIVE_INFINITY);
-      return asc ? va - vb : vb - va;
-    });
+    const fallback = asc ? Number.POSITIVE_INFINITY : Number.NEGATIVE_INFINITY;
+    const valOf = (r: PivotMatrixRow) => r.metrics[primaryMeasure] ?? fallback;
+
+    if (rowDims.length > 1) {
+      const subtotalScore = new Map<string, number>();
+      const fallbackScore = new Map<string, number>();
+      for (const r of rows) {
+        const g = r.labels[0] ?? "";
+        const v = valOf(r);
+        if (r.isSubtotal && r.labels.slice(1).every((l) => l === "Subtotal")) {
+          subtotalScore.set(g, v);
+        } else {
+          const prev = fallbackScore.get(g);
+          fallbackScore.set(g, prev === undefined ? v : asc ? Math.min(prev, v) : Math.max(prev, v));
+        }
+      }
+      const subDepth = (r: PivotMatrixRow) =>
+        r.isSubtotal ? Math.max(1, r.labels.filter((l) => l === "Subtotal").length) : 0;
+
+      rows.sort((a, b) => {
+        const ga = a.labels[0] ?? "";
+        const gb = b.labels[0] ?? "";
+        if (ga !== gb) {
+          const sa = subtotalScore.get(ga) ?? fallbackScore.get(ga) ?? fallback;
+          const sb = subtotalScore.get(gb) ?? fallbackScore.get(gb) ?? fallback;
+          if (sa !== sb) return asc ? sa - sb : sb - sa;
+          return ga.localeCompare(gb);
+        }
+        const da = subDepth(a);
+        const db = subDepth(b);
+        if (da !== db) return da - db;
+        const va = valOf(a);
+        const vb = valOf(b);
+        return asc ? va - vb : vb - va;
+      });
+    } else {
+      rows.sort((a, b) => {
+        if (a.isSubtotal !== b.isSubtotal) return a.isSubtotal ? 1 : -1;
+        const va = valOf(a);
+        const vb = valOf(b);
+        return asc ? va - vb : vb - va;
+      });
+    }
   }
 
   return {
