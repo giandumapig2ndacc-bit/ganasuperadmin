@@ -17,18 +17,21 @@ export async function syncOrgProducts(
   products: Product[]
 ): Promise<boolean> {
   if (!products || products.length === 0) return true;
-  const payload = products.map((p) => ({
-    source_key: p.source_key ?? p.id,
-    name: p.name,
-    category: p.category,
-    unit_price_label: p.unit_price_label,
-    availability: p.availability,
-    updated_label: p.updated_label,
-    sku_or_ref: p.sku_or_ref ?? null,
-    unit_price_php: p.unit_price_php ?? null,
-    stock_quantity: p.stock_quantity ?? null,
-    created_at: p.created_at,
-  }));
+  const payload = products.map((p) => {
+    const parsedTs = Date.parse(p.created_at);
+    return {
+      source_key: p.source_key ?? p.id,
+      name: p.name,
+      category: p.category,
+      unit_price_label: p.unit_price_label,
+      availability: p.availability,
+      updated_label: p.updated_label,
+      sku_or_ref: p.sku_or_ref ?? null,
+      unit_price_php: p.unit_price_php ?? null,
+      stock_quantity: p.stock_quantity ?? null,
+      created_at: Number.isFinite(parsedTs) ? new Date(parsedTs).toISOString() : new Date().toISOString(),
+    };
+  });
   try {
     const { error } = await supabase.rpc("sync_org_products", {
       p_org_slug: slug,

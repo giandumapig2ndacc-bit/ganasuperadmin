@@ -16,7 +16,11 @@ export async function POST(request: Request) {
 
   let body: Partial<OlapQueryConfig> & { include_facets?: boolean } = {};
   try {
-    body = (await request.json()) as Partial<OlapQueryConfig> & { include_facets?: boolean };
+    const parsed: unknown = await request.json();
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return NextResponse.json({ error: "Invalid JSON query payload." }, { status: 400 });
+    }
+    body = parsed as Partial<OlapQueryConfig> & { include_facets?: boolean };
   } catch {
     return NextResponse.json({ error: "Invalid JSON query payload." }, { status: 400 });
   }

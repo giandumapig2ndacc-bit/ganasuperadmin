@@ -191,6 +191,11 @@ export function OlapExplorerClient({
 
   function toggleAxisDim(axis: "row_dims" | "col_dims", id: OlapDimId) {
     const other = axis === "row_dims" ? "col_dims" : "row_dims";
+    const isAddingNew = !config[axis].includes(id) && !config[other].includes(id);
+    if (isAddingNew && config.row_dims.length + config.col_dims.length >= 5) {
+      pushToast("At most 5 total fields per report", "error");
+      return;
+    }
     if (axis === "row_dims") setDrillPath([]);
     setConfig((prev) => {
       const current = prev[axis];
@@ -210,8 +215,7 @@ export function OlapExplorerClient({
       if (other === "row_dims" && prev.row_dims.length === 1 && prev.row_dims[0] === id) {
         return prev;
       }
-      if (prev.row_dims.length + prev.col_dims.length >= 5) {
-        pushToast("At most 5 total fields per report", "error");
+      if (!prev[other].includes(id) && prev.row_dims.length + prev.col_dims.length >= 5) {
         return prev;
       }
       // When slicing by order status without a Completed-only filter, show All Sales so Pending/Cancelled aren't ₱0.
