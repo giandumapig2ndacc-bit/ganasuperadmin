@@ -18,6 +18,7 @@ async function DashboardContent() {
     supabase
       .from("products")
       .select("id, organization_id, name, category, unit_price_label, availability, updated_label, created_at")
+      .eq("is_live", false)
       .order("created_at", { ascending: true })
       .limit(200),
     loadDbSnapshots(supabase),

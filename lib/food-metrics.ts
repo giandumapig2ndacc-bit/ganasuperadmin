@@ -494,6 +494,7 @@ export function computeFoodSnapshot(
     const price = Number(p.price ?? 0) || 0;
     return {
       id: `food-prod-${row.id}`,
+      source_key: `food-prod-${row.id}`,
       organization_id: foodOrgId,
       name: (p.name ?? p.title ?? row.id).trim(),
       category: (p.category ?? "Kitchen").trim() || "Kitchen",
@@ -502,6 +503,9 @@ export function computeFoodSnapshot(
       updated_label: fmtShortDate(p.updatedAt ?? row.updated_at ?? null),
       created_at: p.updatedAt ?? row.updated_at ?? new Date(nowMs).toISOString(),
       isLive: true,
+      sku_or_ref: row.id,
+      unit_price_php: price > 0 ? price : null,
+      stock_quantity: null,
       organizations: { name: "The Hungry Moon", slug: "the-hungry-moon" },
     };
   });

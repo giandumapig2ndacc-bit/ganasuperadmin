@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ToyotaLiveResult, ToyotaLiveSnapshot } from "@/lib/toyota-metrics";
+import type { Product } from "@/lib/types";
 
 interface SnapshotCacheRow {
   slug: string;
@@ -9,6 +10,35 @@ interface SnapshotCacheRow {
 }
 
 const lastSavedKeyBySlug = new Map<string, string>();
+
+export async function syncOrgProducts(
+  supabase: SupabaseClient,
+  slug: string,
+  products: Product[]
+): Promise<boolean> {
+  if (!products || products.length === 0) return true;
+  const payload = products.map((p) => ({
+    source_key: p.source_key ?? p.id,
+    name: p.name,
+    category: p.category,
+    unit_price_label: p.unit_price_label,
+    availability: p.availability,
+    updated_label: p.updated_label,
+    sku_or_ref: p.sku_or_ref ?? null,
+    unit_price_php: p.unit_price_php ?? null,
+    stock_quantity: p.stock_quantity ?? null,
+    created_at: p.created_at,
+  }));
+  try {
+    const { error } = await supabase.rpc("sync_org_products", {
+      p_org_slug: slug,
+      p_products: payload,
+    });
+    return !error;
+  } catch {
+    return false;
+  }
+}
 
 export async function loadDbSnapshots(
   supabase: SupabaseClient,
@@ -48,17 +78,20 @@ export async function saveDbSnapshot(
   if (lastSavedKeyBySlug.get(slug) === result.fetchedAt) return;
   lastSavedKeyBySlug.set(slug, result.fetchedAt);
   try {
-    const { error } = await supabase.from("subsidiary_snapshots").upsert(
-      {
-        slug,
-        admin_url: result.adminUrl,
-        snapshot: result.snapshot,
-        fetched_at: result.fetchedAt,
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: "slug" }
-    );
-    if (error && lastSavedKeyBySlug.get(slug) === result.fetchedAt) {
+    const [snapRes, productsSynced] = await Promise.all([
+      supabase.from("subsidiary_snapshots").upsert(
+        {
+          slug,
+          admin_url: result.adminUrl,
+          snapshot: result.snapshot,
+          fetched_at: result.fetchedAt,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "slug" }
+      ),
+      syncOrgProducts(supabase, slug, result.snapshot.products ?? []),
+    ]);
+    if ((snapRes.error || !productsSynced) && lastSavedKeyBySlug.get(slug) === result.fetchedAt) {
       lastSavedKeyBySlug.delete(slug);
     }
   } catch {

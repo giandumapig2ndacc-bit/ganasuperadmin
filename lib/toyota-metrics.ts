@@ -427,6 +427,7 @@ export function computeToyotaSnapshot(
     const price = Number(v.price ?? 0) || 0;
     return {
       id: `toyota-veh-${v.id}`,
+      source_key: `toyota-veh-${v.id}`,
       organization_id: toyotaOrgId,
       name: v.year ? `Toyota ${v.model} ${v.year}` : `Toyota ${v.model}`,
       category: v.category ?? "Vehicle",
@@ -435,6 +436,9 @@ export function computeToyotaSnapshot(
       updated_label: fmtShortDate(v.updated_at),
       created_at: v.updated_at ?? new Date(nowMs).toISOString(),
       isLive: true,
+      sku_or_ref: v.stock_no?.trim() || null,
+      unit_price_php: price > 0 ? price : null,
+      stock_quantity: avail,
       organizations: { name: "Toyota Dealership", slug: "toyota-dealership" },
     };
   });

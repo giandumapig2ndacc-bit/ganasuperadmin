@@ -1,6 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchFoodRawData } from "@/lib/food";
+import { computeFoodSnapshot } from "@/lib/food-metrics";
 import { fetchHardwareRawData } from "@/lib/hardware";
+import { computeHardwareSnapshot } from "@/lib/hardware-metrics";
 import {
   normalizeFoodForOlap,
   normalizeHardwareForOlap,
@@ -13,8 +15,9 @@ import {
   type OlapStagingRow,
   type OlapSubsidiarySyncEntry,
 } from "@/lib/olap-etl";
-import { loadDbSnapshots } from "@/lib/snapshot-cache";
+import { loadDbSnapshots, syncOrgProducts } from "@/lib/snapshot-cache";
 import { fetchToyotaRawData } from "@/lib/toyota";
+import { computeToyotaSnapshot } from "@/lib/toyota-metrics";
 
 const SUBSIDIARY_META = {
   "toyota-dealership": { name: "Toyota Dealership", sector: "Automotive", accent: "#f5a524" },
@@ -145,6 +148,15 @@ async function executeOlapCubeRefresh(supabase: SupabaseClient): Promise<OlapCub
       "the-hungry-moon",
       foodRaw.ok ? { ok: true, rows: normalizeFoodForOlap(foodRaw.data) } : foodRaw
     ),
+    toyotaRaw.ok
+      ? syncOrgProducts(supabase, "toyota-dealership", computeToyotaSnapshot(toyotaRaw.data, "").products)
+      : Promise.resolve(true),
+    hardwareRaw.ok
+      ? syncOrgProducts(supabase, "hardware-services", computeHardwareSnapshot(hardwareRaw.data, "").products)
+      : Promise.resolve(true),
+    foodRaw.ok
+      ? syncOrgProducts(supabase, "the-hungry-moon", computeFoodSnapshot(foodRaw.data, "").products)
+      : Promise.resolve(true),
   ]);
 
   const durationMs = Math.max(1, Date.now() - startedAt);

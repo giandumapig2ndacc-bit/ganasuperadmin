@@ -13,17 +13,17 @@ import type { Organization, Product } from "@/lib/types";
 interface ProductsCatalogClientProps {
   products: Product[];
   organizations: Organization[];
-  initialToyotaLive: ToyotaLiveResult;
-  initialHardwareLive: ToyotaLiveResult;
-  initialFoodLive: ToyotaLiveResult;
+  initialToyotaLive?: ToyotaLiveResult | null;
+  initialHardwareLive?: ToyotaLiveResult | null;
+  initialFoodLive?: ToyotaLiveResult | null;
 }
 
 export function ProductsCatalogClient({
   products,
   organizations,
-  initialToyotaLive,
-  initialHardwareLive,
-  initialFoodLive,
+  initialToyotaLive = null,
+  initialHardwareLive = null,
+  initialFoodLive = null,
 }: ProductsCatalogClientProps) {
   const [search, setSearch] = useState("");
   const [orgFilter, setOrgFilter] = useState("ALL");
@@ -35,20 +35,19 @@ export function ProductsCatalogClient({
   useWorkspaceRealtime(["products"]);
 
   const mergedProducts = useMemo(() => {
-    const toyotaSnap = toyotaLive?.connected ? toyotaLive.snapshot : null;
-    const hardwareSnap = hardwareLive?.connected ? hardwareLive.snapshot : null;
-    const foodSnap = foodLive?.connected ? foodLive.snapshot : null;
-    const skipSlugs = new Set<string>([
-      "toyota-dealership",
-      "hardware-services",
-      "the-hungry-moon",
-      ...(foodSnap ? ["food-manufacturing"] : []),
+    const toyotaProds = toyotaLive?.connected ? toyotaLive.snapshot?.products ?? [] : [];
+    const hardwareProds = hardwareLive?.connected ? hardwareLive.snapshot?.products ?? [] : [];
+    const foodProds = foodLive?.connected ? foodLive.snapshot?.products ?? [] : [];
+    const overrideSlugs = new Set<string>([
+      ...(toyotaProds.length > 0 ? ["toyota-dealership"] : []),
+      ...(hardwareProds.length > 0 ? ["hardware-services"] : []),
+      ...(foodProds.length > 0 ? ["the-hungry-moon", "food-manufacturing"] : []),
     ]);
     return [
-      ...products.filter((p) => !p.organizations?.slug || !skipSlugs.has(p.organizations.slug)),
-      ...(toyotaSnap?.products ?? []),
-      ...(hardwareSnap?.products ?? []),
-      ...(foodSnap?.products ?? []),
+      ...products.filter((p) => !p.organizations?.slug || !overrideSlugs.has(p.organizations.slug)),
+      ...toyotaProds,
+      ...hardwareProds,
+      ...foodProds,
     ];
   }, [products, toyotaLive, hardwareLive, foodLive]);
 
@@ -78,7 +77,7 @@ export function ProductsCatalogClient({
   }
 
   function renderAvailability(item: Product) {
-    if (item.isLive) {
+    if (item.isLive || item.is_live) {
       const lower = item.availability.toLowerCase();
       const isOut = lower.includes("out of stock") || lower.includes("86'd") || lower.startsWith("0 ");
       const isLow = !isOut && lower.includes("low");

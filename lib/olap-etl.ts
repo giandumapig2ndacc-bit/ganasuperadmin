@@ -342,7 +342,7 @@ export function normalizeToyotaForOlap(
       category: vInfo.category,
       sub_group: vInfo.year,
       item_name: vName,
-      sku_or_ref: (s.reference ?? vInfo.stockNo).trim() || "—",
+      sku_or_ref: vInfo.stockNo.trim() || "—",
       customer_name: (s.customer_name ?? "Dealership Client").trim() || "Dealership Client",
       customer_segment: "Automotive Retail",
       customer_status: "Active",
@@ -412,7 +412,7 @@ export function normalizeHardwareForOlap(
         category: "Hardware",
         sub_group: "General",
         item_name: o.order_number ?? "Hardware Order",
-        sku_or_ref: o.order_number ?? o.id,
+        sku_or_ref: "HARDWARE-ORDER",
         customer_name: customerName,
         customer_segment: customerSegment,
         customer_status: "Active",
@@ -461,7 +461,7 @@ export function normalizeHardwareForOlap(
         category: (prod?.category_id && catById.get(prod.category_id)) || "Hardware",
         sub_group: (prod?.brand ?? "House Brand").trim() || "House Brand",
         item_name: (it.product_name ?? prod?.name ?? "Hardware Item").trim(),
-        sku_or_ref: (prod?.sku ?? o.order_number ?? "—").trim() || "—",
+        sku_or_ref: (prod?.sku ?? "").trim() || "—",
         customer_name: customerName,
         customer_segment: customerSegment,
         customer_status: "Active",
@@ -489,12 +489,13 @@ export function normalizeFoodForOlap(
 ): OlapStagingRow[] {
   const rows: OlapStagingRow[] = [];
   const statDates = new Set<string>();
-  const productMeta = new Map<string, { station: string; category: string }>();
+  const productMeta = new Map<string, { id: string; station: string; category: string }>();
 
   for (const p of raw.products ?? []) {
     const name = (p.data?.name ?? p.data?.title ?? "").trim().toLowerCase();
     if (!name) continue;
     productMeta.set(name, {
+      id: p.id,
       station: (p.data?.station ?? p.data?.daypart ?? "Kitchen").trim() || "Kitchen",
       category: (p.data?.category ?? "Kitchen").trim() || "Kitchen",
     });
@@ -528,7 +529,7 @@ export function normalizeFoodForOlap(
         category: "Kitchen",
         sub_group: "Daily Rollup",
         item_name: "Daily Culinary Summary",
-        sku_or_ref: dayStr,
+        sku_or_ref: "DAILY-SUMMARY",
         customer_name: "Daily Guests",
         customer_segment: "Walk-in / Daily Rollup",
         customer_status: "Active",
@@ -569,7 +570,7 @@ export function normalizeFoodForOlap(
         category: catName.trim() || "Kitchen",
         sub_group: "Daily Rollup",
         item_name: `${catName.trim() || "Kitchen"} (Daily Rollup)`,
-        sku_or_ref: `${dayStr}:${catName}`,
+        sku_or_ref: catName.trim() || "Kitchen",
         customer_name: "Daily Guests",
         customer_segment: "Walk-in / Daily Rollup",
         customer_status: "Active",
@@ -630,7 +631,7 @@ export function normalizeFoodForOlap(
         category: (o.category ?? "Kitchen").trim() || "Kitchen",
         sub_group: "POS Order",
         item_name: o.orderNumber ?? row.id,
-        sku_or_ref: o.orderNumber ?? row.id,
+        sku_or_ref: "POS-ORDER",
         customer_name: customerName,
         customer_segment: "Restaurant Guest",
         customer_status: "Active",
@@ -675,7 +676,7 @@ export function normalizeFoodForOlap(
         category,
         sub_group: meta?.station ?? "Kitchen",
         item_name: name,
-        sku_or_ref: o.orderNumber ?? row.id,
+        sku_or_ref: meta?.id || name,
         customer_name: customerName,
         customer_segment: "Restaurant Guest",
         customer_status: "Active",
@@ -719,7 +720,7 @@ export function normalizeSnapshotFallbackForOlap(
       category: "Snapshot Rollup",
       sub_group: "Cached Fallback",
       item_name: `${orgName} Monthly Rollup`,
-      sku_or_ref: pt.month,
+      sku_or_ref: "SNAPSHOT-ROLLUP",
       customer_name: "Aggregated",
       customer_segment: "Cached Fallback",
       customer_status: "Active",

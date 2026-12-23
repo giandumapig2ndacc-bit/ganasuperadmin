@@ -274,6 +274,7 @@ export function computeHardwareSnapshot(
     const price = Number(p.price ?? 0) || 0;
     return {
       id: `hw-prod-${p.id}`,
+      source_key: `hw-prod-${p.id}`,
       organization_id: hardwareOrgId,
       name: displayName,
       category: (p.category_id && catNameById.get(p.category_id)) || "Hardware",
@@ -282,6 +283,9 @@ export function computeHardwareSnapshot(
       updated_label: fmtShortDate(inv?.updated_at ?? p.updated_at),
       created_at: p.updated_at ?? new Date(nowMs).toISOString(),
       isLive: true,
+      sku_or_ref: p.sku?.trim() || null,
+      unit_price_php: price > 0 ? price : null,
+      stock_quantity: qty,
       organizations: { name: "Hardware Services", slug: "hardware-services" },
     };
   });

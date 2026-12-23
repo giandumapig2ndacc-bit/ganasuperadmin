@@ -323,14 +323,26 @@ export function createExternalRealtimeSubscriber(opts: {
     { url: string; apiKey: string; accessToken: string; expiresAtMs?: number } | { error: string }
   >;
   fetchSnapshot: (orgId?: string) => Promise<ToyotaLiveResult>;
+  retryDelayMs?: number;
+  idleGraceMs?: number;
+  createRealtimeClient?: (
+    url: string,
+    apiKey: string
+  ) => Pick<SupabaseClient, "channel" | "removeChannel" | "realtime">;
 }) {
-  const RETRY_DELAY_MS = 8_000;
+  const retryDelayMs = opts.retryDelayMs ?? 8_000;
+  const makeRealtimeClient =
+    opts.createRealtimeClient ??
+    ((url: string, apiKey: string) =>
+      createClient(url, apiKey, {
+        auth: { persistSession: false, autoRefreshToken: false },
+      }));
   let boundOrgId: string | undefined;
 
   const hub = createToyotaBroadcastHub({
     // Coalesce multi-table checkouts into a single external fetch per burst; keep WS warm across 50s SSE rotation.
     debounceMs: 600,
-    idleGraceMs: 10_000,
+    idleGraceMs: opts.idleGraceMs ?? 10_000,
     fetchSnapshot: () => opts.fetchSnapshot(boundOrgId),
     startUpstream: (onChange, onStatus) => {
       let closed = false;
@@ -342,7 +354,7 @@ export function createExternalRealtimeSubscriber(opts: {
         retryTimer = setTimeout(() => {
           retryTimer = null;
           if (!closed) void connect();
-        }, RETRY_DELAY_MS);
+        }, retryDelayMs);
       };
 
       const connect = async () => {
@@ -358,9 +370,7 @@ export function createExternalRealtimeSubscriber(opts: {
             return;
           }
 
-          const rtClient = createClient(cfg.url, cfg.apiKey, {
-            auth: { persistSession: false, autoRefreshToken: false },
-          });
+          const rtClient = makeRealtimeClient(cfg.url, cfg.apiKey);
           await rtClient.realtime.setAuth(cfg.accessToken);
           if (closed) {
             await rtClient.realtime.disconnect();
@@ -381,6 +391,10 @@ export function createExternalRealtimeSubscriber(opts: {
           channel.subscribe((status) => {
             if (closed || attemptClosed) return;
             if (status === "SUBSCRIBED") {
+              if (retryTimer) {
+                clearTimeout(retryTimer);
+                retryTimer = null;
+              }
               onStatus("live");
             } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
               onStatus("reconnecting");
@@ -392,11 +406,15 @@ export function createExternalRealtimeSubscriber(opts: {
             ? setInterval(async () => {
                 try {
                   const nextCfg = await opts.getRealtimeConfig(true);
-                  if (!closed && !("error" in nextCfg)) {
-                    await rtClient.realtime.setAuth(nextCfg.accessToken);
+                  if (closed || attemptClosed) return;
+                  if ("error" in nextCfg) {
+                    onStatus("reconnecting");
+                    scheduleRetry();
+                    return;
                   }
+                  await rtClient.realtime.setAuth(nextCfg.accessToken);
                 } catch {
-                  if (!closed) {
+                  if (!closed && !attemptClosed) {
                     onStatus("reconnecting");
                     scheduleRetry();
                   }

@@ -124,12 +124,15 @@ export async function updateProductAvailabilityAction(
 
   const { data: existing } = await supabase
     .from("products")
-    .select("organization_id")
+    .select("organization_id, is_live")
     .eq("id", productId)
     .maybeSingle();
   if (existing) {
     const readOnlyErr = await getLiveOrgReadOnlyError(supabase, existing.organization_id);
     if (readOnlyErr) return { ok: false, error: readOnlyErr };
+    if (existing.is_live) {
+      return { ok: false, error: "Live synced products are read-only. Make changes in the source admin." };
+    }
   }
 
   const today = new Date().toLocaleDateString("en-US", {

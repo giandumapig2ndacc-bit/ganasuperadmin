@@ -54,6 +54,12 @@ export interface Product {
   updated_label: string;
   created_at: string;
   isLive?: boolean;
+  is_live?: boolean;
+  source_key?: string | null;
+  sku_or_ref?: string | null;
+  unit_price_php?: number | null;
+  stock_quantity?: number | null;
+  synced_at?: string | null;
   organizations?: { name: string; slug: string } | null;
 }
 
