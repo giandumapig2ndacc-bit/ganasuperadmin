@@ -837,7 +837,7 @@ export function buildPivotMatrix(result: OlapQueryResult): PivotMatrix {
     // Pure column subtotal row (no row dims set, only col dims set)
     if (colDims.length > 0 && !hasRowValues && hasColValues) {
       const colKey = colDims.map((d) => getDimLabel(row, d)).join(" · ");
-      colKeySet.add(colKey);
+      if (result.meta.top_n == null) colKeySet.add(colKey);
       colTotals[colKey] = row[primaryMeasure] == null ? null : Number(row[primaryMeasure]);
       continue;
     }
@@ -894,51 +894,74 @@ export function buildPivotMatrix(result: OlapQueryResult): PivotMatrix {
   const rows = Array.from(rowMap.values());
   const TIME_DIMS = new Set<OlapDimId>(["year", "quarter", "month", "week", "day", "weekday"]);
   const rowHasTimeDim = rowDims.some((d) => TIME_DIMS.has(d));
-  if (colDims.length > 0 && !rowHasTimeDim) {
+  const hasGroupSubtotals =
+    rowDims.length > 1 && rows.some((r) => r.isSubtotal && r.labels[0] !== "Subtotal");
+  const shouldGroupMultiRow =
+    !rowHasTimeDim && rowDims.length > 1 && (colDims.length > 0 || hasGroupSubtotals);
+
+  if (shouldGroupMultiRow) {
     const asc = typeof result.meta.top_n === "number" && result.meta.top_n < 0;
     const fallback = asc ? Number.POSITIVE_INFINITY : Number.NEGATIVE_INFINITY;
     const valOf = (r: PivotMatrixRow) => r.metrics[primaryMeasure] ?? fallback;
 
-    if (rowDims.length > 1) {
-      const subtotalScore = new Map<string, number>();
-      const fallbackScore = new Map<string, number>();
+    const subtotalScore = new Map<string, number>();
+    const fallbackScore = new Map<string, number>();
+    for (const r of rows) {
+      const g = r.labels[0] ?? "";
+      if (g === "Subtotal") continue;
+      const v = valOf(r);
+      if (r.isSubtotal && r.labels.slice(1).every((l) => l === "Subtotal")) {
+        subtotalScore.set(g, v);
+      } else {
+        const prev = fallbackScore.get(g);
+        fallbackScore.set(g, prev === undefined ? v : asc ? Math.min(prev, v) : Math.max(prev, v));
+      }
+    }
+    const subDepth = (r: PivotMatrixRow) =>
+      r.isSubtotal ? Math.max(1, r.labels.filter((l) => l === "Subtotal").length) : 0;
+
+    rows.sort((a, b) => {
+      const ga = a.labels[0] ?? "";
+      const gb = b.labels[0] ?? "";
+      const aIsCrossGroup = ga === "Subtotal";
+      const bIsCrossGroup = gb === "Subtotal";
+      if (aIsCrossGroup !== bIsCrossGroup) return aIsCrossGroup ? 1 : -1;
+      if (ga !== gb) {
+        const sa = subtotalScore.get(ga) ?? fallbackScore.get(ga) ?? fallback;
+        const sb = subtotalScore.get(gb) ?? fallbackScore.get(gb) ?? fallback;
+        if (sa !== sb) return asc ? sa - sb : sb - sa;
+        return ga.localeCompare(gb);
+      }
+      const da = subDepth(a);
+      const db = subDepth(b);
+      if (da !== db) return da - db;
+      const va = valOf(a);
+      const vb = valOf(b);
+      return asc ? va - vb : vb - va;
+    });
+
+    // Recompute Running Total sequentially down the grouped detail rows when additive.
+    if (colDims.length === 0 && rows.some((r) => !r.isSubtotal && r.runningTotal !== null)) {
+      let running = 0;
       for (const r of rows) {
-        const g = r.labels[0] ?? "";
-        const v = valOf(r);
-        if (r.isSubtotal && r.labels.slice(1).every((l) => l === "Subtotal")) {
-          subtotalScore.set(g, v);
-        } else {
-          const prev = fallbackScore.get(g);
-          fallbackScore.set(g, prev === undefined ? v : asc ? Math.min(prev, v) : Math.max(prev, v));
+        if (r.isSubtotal || r.isGrandTotal) continue;
+        const v = r.metrics[primaryMeasure];
+        if (v !== null && Number.isFinite(v)) {
+          running = Math.round((running + v) * 100) / 100;
+          r.runningTotal = running;
         }
       }
-      const subDepth = (r: PivotMatrixRow) =>
-        r.isSubtotal ? Math.max(1, r.labels.filter((l) => l === "Subtotal").length) : 0;
-
-      rows.sort((a, b) => {
-        const ga = a.labels[0] ?? "";
-        const gb = b.labels[0] ?? "";
-        if (ga !== gb) {
-          const sa = subtotalScore.get(ga) ?? fallbackScore.get(ga) ?? fallback;
-          const sb = subtotalScore.get(gb) ?? fallbackScore.get(gb) ?? fallback;
-          if (sa !== sb) return asc ? sa - sb : sb - sa;
-          return ga.localeCompare(gb);
-        }
-        const da = subDepth(a);
-        const db = subDepth(b);
-        if (da !== db) return da - db;
-        const va = valOf(a);
-        const vb = valOf(b);
-        return asc ? va - vb : vb - va;
-      });
-    } else {
-      rows.sort((a, b) => {
-        if (a.isSubtotal !== b.isSubtotal) return a.isSubtotal ? 1 : -1;
-        const va = valOf(a);
-        const vb = valOf(b);
-        return asc ? va - vb : vb - va;
-      });
     }
+  } else if (colDims.length > 0 && !rowHasTimeDim) {
+    const asc = typeof result.meta.top_n === "number" && result.meta.top_n < 0;
+    const fallback = asc ? Number.POSITIVE_INFINITY : Number.NEGATIVE_INFINITY;
+    const valOf = (r: PivotMatrixRow) => r.metrics[primaryMeasure] ?? fallback;
+    rows.sort((a, b) => {
+      if (a.isSubtotal !== b.isSubtotal) return a.isSubtotal ? 1 : -1;
+      const va = valOf(a);
+      const vb = valOf(b);
+      return asc ? va - vb : vb - va;
+    });
   }
 
   return {
